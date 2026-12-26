@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小星星積木 Little Star Blocks｜給孩子的 iPad 積木</title>
+<meta name="description" content="照著星星，拼出小狗、車子和恐龍，也可以自由拼。給 4 到 7 歲孩子的 iPad 積木，不連網、沒有廣告、沒有內購。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="小星星積木 Little Star Blocks">
+<meta property="og:description" content="照著星星，拼出小狗、車子和恐龍，也可以自由拼。給 4 到 7 歲孩子的 iPad 積木。">
+<meta property="og:image" content="https://linzeyan.github.io/LittleStarBlocks/img/icon.png">
+<meta property="og:url" content="https://linzeyan.github.io/LittleStarBlocks/">
+<meta name="theme-color" content="#1d2a63">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="puppy.js" defer></script>
+</head>
+<body>
+<header class="sky">
+  <div class="wrap hero">
+    <div>
+      <img class="icon" src="img/icon.png" width="88" height="88" alt="">
+      <h1>小星星積木</h1>
+      <p class="lead">給 4 到 7 歲孩子的 iPad 積木。<span>照著星星，</span>拼出小狗、車子和恐龍，<span>也可以自由拼。</span></p>
+      <p class="meta">還在開發，尚未上架。需要 iPadOS 15 以上，橫向使用。</p>
+    </div>
+    <div class="moon">
+      <button type="button" id="puppy" aria-describedby="say"><img src="img/layer-2.webp" width="1200" height="900" alt="拼到一半的積木小狗，星星停在下一層要放的位置"></button>
+      <p id="say" aria-live="polite">按一下小狗，疊上一層</p>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="wrap show">
+    <img src="img/figure.webp" width="1376" height="904" alt="挑形狀的畫面：手上拿著小狗的鼻子，星星停在它要放的位置，右邊是這一層還要用的積木" loading="lazy">
+    <div>
+      <h2>星星在哪裡，就放哪裡</h2>
+      <p>畫面先用半透明的積木排出整隻小狗，一次只拼最下面那一層。右邊只會出現這一層用得到的積木，下面的星星是還要放幾塊。</p>
+      <p>放得差不多就會自己對準。放錯地方，積木會回到右邊，沒有紅叉，也不扣分。</p>
+    </div>
+  </section>
+  <section class="wrap show flip">
+    <img src="img/free.webp" width="1376" height="904" alt="自由拼的畫面：圓形星球上有一間紫色屋頂的房子，左邊選顏色，右邊選積木" loading="lazy">
+    <div>
+      <h2>也可以自己亂拼</h2>
+      <p>左邊選顏色，右邊拿積木，拖到星球上就會卡住。滑一下旁邊的天空，可以轉過來看後面。</p>
+      <p>拿錯了可以復原，不小心全部收掉也救得回來。拼得喜歡就按愛心，作品會排到架子最前面，下次照著再拼一次。</p>
+    </div>
+  </section>
+  <section class="wrap">
+    <h2>給陪著拼的大人</h2>
+    <dl class="facts">
+      <div><dt>不識字也能玩</dt><dd>停下來想太久，會有一隻手示範怎麼拖。第一次打開不用先看說明。</dd></div>
+      <div><dt>拼好會動起來</dt><dd>小狗會搖尾巴，車子會開出去兜一圈，恐龍會抬頭吼一聲。</dd></div>
+      <div><dt>每放一塊，響一個音</dt><dd>一塊接一塊，放出來的就是〈小星星〉。</dd></div>
+      <div><dt>看不清楚就放大</dt><dd>兩指可以放大縮小。下一塊的位置跑出畫面時，會自己縮回來。</dd></div>
+      <div><dt>拖不好也沒關係</dt><dd>點一下積木，再點要放的地方，效果一樣。</dd></div>
+      <div><dt>手靠著也沒關係</dt><dd>手掌或拇指放在螢幕上，不會影響正在拖的那根手指。</dd></div>
+    </dl>
+  </section>
+  <section class="wrap">
+    <h2>不連網，也不收集資料</h2>
+    <p class="wide">沒有帳號、廣告、內購和追蹤。孩子拼的東西只存在這台 iPad。<a href="privacy.html">閱讀隱私權政策</a></p>
+  </section>
+</main>
+<footer class="wrap">
+  <a href="privacy.html">隱私權政策 Privacy</a>
+  <a href="https://github.com/linzeyan/LittleStarBlocks/issues">問題與回報</a>
+  <a href="https://github.com/linzeyan/LittleStarBlocks">原始碼</a>
+  <a href="https://linzeyan.github.io/zh-tw/support/">贊助開發</a>
+</footer>
+</body>
+</html>

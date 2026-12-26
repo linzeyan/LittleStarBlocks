@@ -1,0 +1,73 @@
+name: LittleStarBlocks
+options:
+  bundleIdPrefix: com.zeyanlin
+  deploymentTarget:
+    iOS: "15.0"
+  developmentLanguage: zh-Hant
+
+targets:
+  LittleStarBlocks:
+    type: application
+    platform: iOS
+    sources:
+      - path: LittleStarBlocks
+        excludes:
+          - Info.plist
+          - Resources/Figures
+          - Resources/Sounds
+      - path: LittleStarBlocks/Resources/Figures
+        type: folder
+        buildPhase: resources
+      - path: LittleStarBlocks/Resources/Sounds
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zeyanlin.littlestarblocks
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: LittleStarBlocks/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
+        CODE_SIGN_STYLE[sdk=iphoneos*]: Automatic
+        CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
+        DEVELOPMENT_TEAM[sdk=iphoneos*]: NKJSLB6HBR
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG PROBE
+
+  LittleStarBlocksTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [LittleStarBlocksTests]
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LittleStarBlocks
+
+  LittleStarBlocksUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [LittleStarBlocksUITests]
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LittleStarBlocks
+
+schemes:
+  LittleStarBlocks:
+    build:
+      targets:
+        LittleStarBlocks: all
+    test:
+      targets: [LittleStarBlocksTests, LittleStarBlocksUITests]

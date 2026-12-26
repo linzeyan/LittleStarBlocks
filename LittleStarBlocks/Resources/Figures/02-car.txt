@@ -1,0 +1,22 @@
+name 車子
+show drive
+part body
+wheels red -2 -4 0 0
+b24 blue -2 -2 0 0
+wheels red -2 2 0 0
+b24 blue -2 -4 1 1
+b24 blue 0 -4 1 1
+b24 blue -2 0 1 1
+b24 blue 0 0 1 1
+b24 blue -2 -4 2 0
+window white -2 1 2 0
+window white 0 1 2 0
+window white -2 -1 2 3
+window white 1 -1 2 1
+window white -2 -2 2 2
+window white 0 -2 2 2
+eye blue -2 2 2 0
+eye blue 0 2 2 0
+b24 yellow -2 -2 3 0
+b24 yellow -2 0 3 0
+b12 red -1 -1 4 0

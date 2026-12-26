@@ -1,0 +1,32 @@
+name 恐龍
+show roar
+part body
+b12 green -2 -2 0 1
+b12 green 1 -2 0 1
+b12 green -2 3 0 1
+b12 green 1 3 0 1
+b24 green -2 -2 1 1
+b24 green 0 -2 1 1
+b24 green -2 2 1 1
+b24 green 0 2 1 1
+b24 green -2 -1 2 0
+b24 green -2 1 2 0
+slope orange -2 -1 3 3
+slope orange 0 -1 3 1
+slope orange -2 1 3 3
+slope orange 0 1 3 1
+part tail
+pivot tail 0 1.2 -2.0
+b24 green -1 -7 0 1
+slope green -1 -4 1 2
+part head
+pivot head 0 2.4 4.0
+b22 green -1 3 2 0
+b22 green -1 3 3 0
+b22 green -1 3 4 0
+b22 green -1 3 5 0
+b12 green -1 3 6 0
+snout green -1 4 6 0
+eye green -2 3 7 3
+eye green 0 3 7 1
+b12 orange -1 4 8 0

@@ -1,0 +1,24 @@
+name 小狗
+show bark
+part body
+b12 white -2 -3 0 1
+b12 white 1 -3 0 1
+b12 white -2 1 0 1
+b12 white 1 1 0 1
+b24 orange -2 -3 1 1
+b24 orange 0 -3 1 1
+b22 blue -2 1 1 0
+b22 blue 0 1 1 0
+part tail
+pivot tail 0 2.4 -2.5
+b12 orange -1 -3 2 0
+b12 white -1 -3 3 0
+part head
+pivot head 0 2.4 2
+b12 orange -2 1 2 1
+b12 orange 1 1 2 1
+snout white -1 2 2 0
+eye orange -2 1 3 0
+eye orange 0 1 3 0
+b12 orange -2 1 4 1
+b12 orange 1 1 4 1

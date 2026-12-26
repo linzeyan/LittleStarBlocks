@@ -1,0 +1,9 @@
+/docs
+
+LittleStarBlocks.xcodeproj/
+*.xcuserstate
+xcuserdata/
+build/
+screenshots/
+.DS_Store
+__pycache__
