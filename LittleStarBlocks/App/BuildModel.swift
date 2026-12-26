@@ -33,6 +33,11 @@ final class BuildModel: ObservableObject {
         var slot: Brick?
     }
 
+    enum Panel: String {
+        case colors
+        case bricks
+    }
+
     private enum Touch {
         case tray(Item, CGPoint)
         case surface(CGPoint, Brick?)
@@ -53,13 +58,20 @@ final class BuildModel: ObservableObject {
     @Published private(set) var isKept = false
     @Published private(set) var keepsake: Keepsake?
     @Published private(set) var turns: [BrickKind: Int] = [:]
-    @Published var color = BrickColor.red { didSet { app.sound.play(.tick) } }
+    @Published var color = BrickColor.red {
+        didSet {
+            noteTouch()
+            app.sound.play(.tick)
+        }
+    }
     @Published var page = 0 {
         didSet {
+            noteTouch()
             picked = nil
             app.sound.play(.tick)
         }
     }
+    @Published private(set) var closed: Set<Panel> = []
     let heldView = UIImageView()
     var trayFrames: [String: CGRect] = [:]
     private var touch: (id: ObjectIdentifier, state: Touch)?
@@ -88,6 +100,7 @@ final class BuildModel: ObservableObject {
     static let largest: Float = 2.5
     static let nearest: Float = 14
     static let room = 10
+    static let usual = 6
     static let headroom = 3
 
     init(figure: Figure?, app: AppModel) {
@@ -139,6 +152,13 @@ final class BuildModel: ObservableObject {
         return items
     }
 
+    func toggle(_ panel: Panel) {
+        guard touch == nil, pinch == nil else { return }
+        noteTouch()
+        if closed.remove(panel) == nil { closed.insert(panel) }
+        app.sound.play(.tick)
+    }
+
     func item(_ kind: BrickKind) -> Item {
         Item(id: kind.rawValue, kind: kind, color: color, turn: turns[kind] ?? 0)
     }
@@ -171,7 +191,10 @@ final class BuildModel: ObservableObject {
 
     func layout(size: CGSize, area: CGRect) {
         guard size.width > 0, area.width > 0, area != self.area else { return }
+        let isFirst = self.area.isEmpty || size != stage.viewpoint.size
+        let isAtWork = board.bricks.last.map { self.area.contains(stage.viewpoint.project($0.center)) } ?? true
         self.area = area
+        guard isFirst else { return reframe(following: isAtWork) }
         var view = stage.viewpoint
         view.size = size
         stage.stopGliding()
@@ -221,8 +244,10 @@ final class BuildModel: ObservableObject {
 
     private var base: Base {
         let levels = figure?.levels ?? board.levels + Self.headroom
-        let near = fitted(outline(levels: min(Self.room, levels)))
-        guard levels > Self.room else { return Base(near: near, whole: near) }
+        let seen = figure == nil ? Self.usual : Self.room
+        var near = fitted(outline(levels: figure == nil ? seen : min(seen, levels)))
+        if figure == nil { near.settle(outline(levels: min(Self.room, levels)), in: area) }
+        guard levels > seen else { return Base(near: near, whole: near) }
         return Base(near: near, whole: fitted(outline(levels: levels) + goals))
     }
 
@@ -612,8 +637,8 @@ final class BuildModel: ObservableObject {
         app.sound.play(.cheer)
         UIAccessibility.post(notification: .announcement, argument: "存好了，在挑形狀裡")
         guard !UIAccessibility.isReduceMotionEnabled else { return }
-        let toy = Keepsake(
-            picture: Pictures.figure(kept, side: ShelfView.side), from: CGPoint(x: area.midX, y: area.midY))
+        let side = ShelfView.side(in: stage.viewpoint.size.height, count: app.shelf.count)
+        let toy = Keepsake(picture: Pictures.figure(kept, side: side), from: CGPoint(x: area.midX, y: area.midY))
         keepsake = toy
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -672,12 +697,7 @@ final class BuildModel: ObservableObject {
         guard let alive, let figure, CACurrentMediaTime() - lastShow > 3 else { return }
         lastShow = CACurrentMediaTime()
         alive.perform()
-        switch figure.show {
-        case .bark: app.sound.play(.bark)
-        case .drive: app.sound.play(.drive)
-        case .roar: app.sound.play(.roar)
-        case .dance: app.sound.play(.dance)
-        }
+        if let effect = SoundBox.Effect(rawValue: figure.show.rawValue) { app.sound.play(effect) }
     }
 
     func startAgain() {
@@ -704,10 +724,11 @@ final class BuildModel: ObservableObject {
         if figure == nil, !board.bricks.isEmpty { return }
         showOpenSlots()
         stage.ghosts.wave()
-        hopping = item.id
+        let isHidden = closed.contains(.bricks)
+        hopping = isHidden ? Panel.bricks.rawValue : item.id
         let slot = openSlots.first { Self.id($0) == item.id }
         let goal = slot.map { $0.center + SIMD3(0, Brick.height / 2, 0) } ?? .zero
-        if placedHere == 0, let from = trayFrames[item.id], !UIAccessibility.isReduceMotionEnabled {
+        if placedHere == 0, !isHidden, let from = trayFrames[item.id], !UIAccessibility.isReduceMotionEnabled {
             hint = Hint(item: item, from: CGPoint(x: from.midX, y: from.midY), to: stage.viewpoint.project(goal))
         }
         Task { [weak self] in

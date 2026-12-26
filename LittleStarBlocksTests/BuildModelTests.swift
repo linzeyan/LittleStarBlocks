@@ -399,7 +399,8 @@ final class BuildModelTests: XCTestCase {
             for (row, color) in BrickColor.allCases.enumerated() {
                 let id = bricks.count + 1
                 bricks.append(
-                    Brick(id: id, kind: kind, color: color, x: index - 8, z: 7 - row, level: row, turn: index % 4))
+                    Brick(
+                        id: id, kind: kind, color: color, x: index % 16 - 8, z: 7 - row, level: row, turn: index % 4))
             }
         }
         let store = Store(url: url)
@@ -410,7 +411,8 @@ final class BuildModelTests: XCTestCase {
             BrickKind.allCases.map(\.rawValue),
             [
                 "b12", "b22", "b24", "slope", "eye", "snout", "wheels", "window", "b11", "b14", "b44", "arch", "round",
-                "cone", "flower", "star",
+                "cone", "flower", "star", "b13", "b23", "roof", "dome", "pillar", "corner", "mouth", "beak", "ear",
+                "horn", "crown", "paw", "door", "tree", "flag", "heart",
             ],
             "kept builds store the position in this list: only add to its end")
         XCTAssertEqual(

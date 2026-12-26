@@ -63,6 +63,9 @@
                 app.openFree()
                 if let build = app.build {
                     if defaults.integer(forKey: "page") > 0 { build.page = defaults.integer(forKey: "page") }
+                    for name in (defaults.string(forKey: "closed") ?? "").split(separator: ",") {
+                        if let panel = BuildModel.Panel(rawValue: String(name)) { build.toggle(panel) }
+                    }
                     for index in 0..<defaults.integer(forKey: "steps") {
                         build.putAnywhere(build.item(BrickKind.allCases[index % BrickKind.allCases.count]))
                     }
@@ -132,7 +135,8 @@
                     for kind in BrickKind.allCases { _ = Pictures.brick(kind, color, turn: 0, size: size) }
                 }
             }
-            for figure in app.figures { time("shelf picture \(figure.id)") { _ = Pictures.figure(figure, side: 293) } }
+            let side = ShelfView.side(in: 768, count: app.figures.count)
+            for figure in app.figures { time("shelf picture \(figure.id)") { _ = Pictures.figure(figure, side: side) } }
             time("open free mode") { app.openFree() }
             guard let build = app.build else { return }
             build.layout(size: CGSize(width: 1024, height: 768), area: CGRect(x: 164, y: 14, width: 610, height: 740))
@@ -222,6 +226,14 @@
                     try? image.pngData()?.write(to: folder.appendingPathComponent("sheet-\(figure.id)-\(index).png"))
                 }
                 report.append("\(figure.id) \(figure.pieces.count) bricks, \(figure.levels) levels")
+            }
+            for (index, kind) in BrickKind.pages.joined().enumerated() {
+                let color = BrickColor.allCases[index % 7]
+                for turn in 0..<2 {
+                    let picture = Pictures.brick(kind, color, turn: turn * 3, size: CGSize(width: 210, height: 160))
+                    try? picture.pngData()?.write(
+                        to: folder.appendingPathComponent(String(format: "kind-%d-%02d.png", turn, index)))
+                }
             }
             write(report.joined(separator: "\n"), to: "sheet.txt")
         }

@@ -1,6 +1,6 @@
 # 小星星積木
 
-給 4 到 7 歲孩子的 iPad 積木。照著星星，拼出小狗、車子和恐龍，也可以自由拼。不連網、沒有廣告、沒有內購。
+給 4 到 7 歲孩子的 iPad 積木。照著星星，拼出小狗、向日葵和暴龍，也可以自由拼。不連網、沒有廣告、沒有內購。
 
 Little Star Blocks: toy bricks for children aged 4 to 7, on iPad.
 
@@ -9,9 +9,10 @@ Little Star Blocks: toy bricks for children aged 4 to 7, on iPad.
 ## 功能
 
 - **挑形狀。** 畫面先用半透明的積木排出整個形狀，一次只拼最下面那一層。星星停在要放的位置，靠近就會自己對準。放錯地方，積木會回到右邊，不扣分。
-- **拼好會動起來。** 小狗搖尾巴，車子開出去兜一圈，恐龍抬頭吼一聲。點一下可以再看一次。
+- **拼好會動起來。** 小狗搖尾巴，向日葵隨風搖，火箭飛上天再回來，暴龍張開大嘴吼一聲。點一下可以再看一次。
 - **自由拼。** 選顏色、拿積木，拖到星球上就會卡住，每種積木都可以一直拿。點一下拼好的積木會轉向，拖出星球就拿掉。可以復原，下次打開作品還在。
 - **往上疊。** 先在盤子裡點一塊積木，再一直點同一個地方，塔就一層一層長高。鏡頭會跟著往上走，積木不會越來越小。上下滑旁邊的天空，可以回到星球；兩指縮小，可以看整座塔。
+- **面板可以收起來。** 顏色和積木各有一個箭頭，按一下收到角落，星球就變大；再按同一個地方就打開。收起來也能繼續疊剛才選的積木。
 - **把自己拼的存成形狀。** 按一下愛心，作品就排到架子最前面，下次可以照著再拼一次。不要了可以刪掉。
 - **兩指放大縮小。** 兩種模式都可以。拼好一個形狀，或下一塊的位置跑出畫面時，會自己回到看得到全部的大小。
 - **不識字也能玩。** 停下來太久，會有一隻手示範怎麼拖。不想拖，也可以先點積木，再點要放的地方。
@@ -58,24 +59,28 @@ b12 orange -1 -3 2 0
 | `b12 white -2 -3 0 1` | 種類、顏色、x、z、第幾層、轉幾個 90 度 |
 | `part tail` | 之後的積木屬於尾巴，拼好後可以自己動 |
 | `pivot tail 0 2.4 -2.5` | 尾巴繞著哪一點動 |
-| `show bark` | 拼好後的表演：`bark`、`drive`、`roar`、`dance` |
+| `show bark` | 拼好後的表演：`bark`、`drive`、`quack`、`sway`、`fly`、`wave`、`roar`、`dance` |
 
 積木種類：
 
 | 名稱 | 是什麼 |
 |---|---|
-| `b11`、`b12`、`b14`、`b22`、`b24`、`b44` | 一般積木，數字是深和寬各幾格 |
-| `slope`、`arch`、`round`、`cone` | 斜面、拱門、圓柱、尖頂 |
-| `eye`、`snout`、`window`、`wheels` | 眼睛、鼻子、窗戶、輪子 |
-| `flower`、`star` | 花、星星 |
+| `b11`、`b12`、`b13`、`b14`、`b22`、`b23`、`b24`、`b44` | 一般積木，數字是深和寬各幾格 |
+| `slope`、`roof`、`arch`、`corner` | 斜面、屋頂、拱門、圓角 |
+| `round`、`pillar`、`cone`、`dome` | 大圓柱、細圓柱、尖頂、圓頂 |
+| `eye`、`snout`、`mouth`、`beak` | 眼睛、鼻子、嘴巴、鳥嘴 |
+| `ear`、`horn`、`crown`、`paw` | 耳朵、角、皇冠、腳掌 |
+| `wheels`、`window`、`door`、`flag` | 輪子、窗戶、門、旗子 |
+| `flower`、`tree`、`star`、`heart` | 花、樹、星星、愛心 |
 
-`cone`、`flower`、`star` 上面不能再疊；`slope` 的斜面和 `wheels` 的輪子上也不行。顏色有 `red`、`orange`、`yellow`、`green`、`blue`、`purple`、`pink`、`white`。`make test` 會檢查每塊積木都放得上去。
+`roof`、`cone`、`dome`、`ear`、`horn`、`crown`、`flag`、`flower`、`tree`、`star`、`heart` 上面不能再疊；`slope` 的斜面、`corner` 的圓角、`beak` 的鳥嘴和 `wheels` 的輪子上也不行。顏色有 `red`、`orange`、`yellow`、`green`、`blue`、`purple`、`pink`、`white`。`make test` 會檢查每塊積木都放得上去。
 
 ## 來源與授權
 
 - 音符：[Versilian Community Sample Library](https://github.com/sgossner/VCSL) 的馬林巴，CC0 1.0
 - 小狗的叫聲：Wikimedia Commons [George vuf 1996.ogg](https://commons.wikimedia.org/wiki/File:George_vuf_1996.ogg)，Broadbeer，公有領域
-- 恐龍的吼聲：Wikimedia Commons [Grizzly bear sound effect.wav](https://commons.wikimedia.org/wiki/File:Grizzly_bear_sound_effect.wav)，Zagzav12，CC0 1.0
+- 小鴨的叫聲：Wikimedia Commons [Ducks snatching.ogg](https://commons.wikimedia.org/wiki/File:Ducks_snatching.ogg)，Bert76，CC0 1.0
+- 暴龍的吼聲：Wikimedia Commons [Grizzly bear sound effect.wav](https://commons.wikimedia.org/wiki/File:Grizzly_bear_sound_effect.wav)，Zagzav12，CC0 1.0
 - 其他聲音、積木和圖示都是自己做的。〈小星星〉的旋律是公有領域
 
 小星星積木和 LEGO 公司沒有關係。

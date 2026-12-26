@@ -57,6 +57,25 @@ final class Alive {
         case .dance:
             let turn = SCNAction.group([hop(1.1), spin(0.34)])
             root.runAction(.sequence([hop(0.6), hop(0.6), hop(0.6), hop(0.6), turn, turn, hop(0.8)]))
+        case .quack:
+            parts["tail"]?.runAction(sway(x: 0, y: 0.4, z: 0, period: 0.24, count: 9))
+            parts["head"]?.runAction(sway(x: -0.2, y: 0, z: 0, period: 0.36, count: 3))
+            root.runAction(.sequence([sway(x: 0, y: 0, z: 0.1, period: 0.6, count: 3), hop(0.6)]))
+        case .sway:
+            parts["head"]?.runAction(sway(x: 0, y: 0, z: 0.13, period: 1.3, count: 2))
+            root.runAction(sway(x: 0, y: 0, z: 0.05, period: 1.3, count: 2))
+        case .wave:
+            for (name, part) in parts where name != "body" {
+                part.runAction(sway(x: 0, y: 0.55, z: 0, period: 0.52, count: 5))
+            }
+            root.runAction(.sequence([hop(0.4), .wait(duration: 1.6), hop(0.4)]))
+        case .fly:
+            let away = SCNAction.moveBy(x: 0, y: 34, z: 0, duration: 0.9)
+            away.timingMode = .easeIn
+            let back = SCNAction.moveBy(x: 0, y: -34, z: 0, duration: 1.3)
+            back.timingMode = .easeOut
+            root.runAction(
+                .sequence([sway(x: 0, y: 0, z: 0.02, period: 0.1, count: 6), away, .wait(duration: 0.1), back]))
         case .drive:
             let ahead = SCNAction.moveBy(x: 0, y: 0, z: 24, duration: 0.95)
             ahead.timingMode = .easeIn

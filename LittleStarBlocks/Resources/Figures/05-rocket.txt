@@ -1,0 +1,25 @@
+name 火箭
+show fly
+part body
+b22 yellow -1 -1 0 0
+slope red -1 1 0 0
+slope red 1 -1 0 1
+slope red -1 -3 0 2
+slope red -3 -1 0 3
+corner white 0 0 1 0
+corner white 0 -2 1 1
+corner white -2 -2 1 2
+corner white -2 0 1 3
+b24 white -2 -1 2 0
+window blue -1 1 2 0
+window blue -1 -2 2 2
+corner white 0 0 3 0
+corner white 0 -2 3 1
+corner white -2 -2 3 2
+corner white -2 0 3 3
+corner blue 0 0 4 0
+corner blue 0 -2 4 1
+corner blue -2 -2 4 2
+corner blue -2 0 4 3
+round white -1 -1 5 0
+cone red -1 -1 6 0

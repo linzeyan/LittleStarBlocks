@@ -12,18 +12,19 @@ struct BuildScreen: View {
     static let trayWidth: CGFloat = 92 * 2 + 8 * 3
     static let keepSide: CGFloat = 84
 
-    private var leftWidth: CGFloat { model.figure == nil ? Self.swatch * 2 + 8 : Self.swatch }
+    private func area(in size: CGSize) -> CGRect {
+        let left = Self.margin + (model.closed.contains(.colors) ? 0 : Self.swatch + 12)
+        let right = Self.margin + (model.closed.contains(.bricks) ? 0 : Self.trayWidth + 12)
+        return CGRect(x: left, y: 14, width: size.width - left - right, height: size.height - 28)
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let area = CGRect(
-                x: Self.margin + leftWidth + 12, y: 14,
-                width: proxy.size.width - Self.margin * 2 - leftWidth - Self.trayWidth - 24,
-                height: proxy.size.height - 28)
+            let area = area(in: proxy.size)
             ZStack {
                 SurfaceView(model: model, area: area)
                 HStack(spacing: 0) {
-                    left.frame(width: leftWidth)
+                    left
                     Spacer()
                     right.frame(width: Self.trayWidth)
                 }
@@ -51,15 +52,8 @@ struct BuildScreen: View {
                 nudge: model.figure == nil ? CGSize(width: 0, height: -1) : CGSize(width: -2, height: 0)
             ) { app.back() }
             .accessibilityIdentifier("back")
-            Spacer()
             if model.figure == nil {
-                LazyVGrid(
-                    columns: [GridItem(.fixed(Self.swatch), spacing: 8), GridItem(.fixed(Self.swatch))], spacing: 8
-                ) {
-                    ForEach(BrickColor.allCases, id: \.self) { swatch($0) }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.dusk.opacity(0.62)).padding(-8))
+                colors.padding(-8).padding(.top, 20)
                 Spacer()
                 HStack(spacing: 8) {
                     RoundButton(symbol: "arrow.uturn.backward", label: "復原", isOn: model.canUndo, action: model.undo)
@@ -74,14 +68,24 @@ struct BuildScreen: View {
         }
     }
 
+    private var colors: some View {
+        Drawer(panel: .colors, name: "顏色", width: Self.swatch, model: model) {
+            Star().fill(Color(Palette.brick(model.color))).frame(width: 46, height: 46)
+        } content: {
+            VStack(spacing: 8) {
+                ForEach(BrickColor.allCases, id: \.self) { swatch($0) }
+            }
+        }
+    }
+
     private func swatch(_ color: BrickColor) -> some View {
         let isChosen = model.color == color
         return Button {
             model.color = color
         } label: {
             Star().fill(Color(Palette.brick(color)))
-                .frame(width: 46, height: 46)
-                .frame(width: Self.swatch, height: Self.swatch)
+                .frame(width: 42, height: 42)
+                .frame(width: Self.swatch, height: 54)
                 .background(Circle().fill(Color.ivory.opacity(isChosen ? (color == .white ? 0.4 : 1) : 0)))
                 .scaleEffect(isChosen ? 1 : 0.94)
                 .contentShape(Rectangle())
@@ -96,35 +100,58 @@ struct BuildScreen: View {
     @ViewBuilder private var right: some View {
         if model.isFinished, let figure = model.figure {
             finished(figure).transition(.opacity)
+        } else if model.figure == nil {
+            bricks
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .overlay(alignment: .bottom) { keep }
         } else {
-            let items = model.items
-            let isWide = items.count > 4
-            let cell = isWide ? CGSize(width: Self.cell, height: Self.cell) : CGSize(width: 128, height: 116)
-            VStack(spacing: 8) {
-                if model.figure == nil { pages }
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(cell.width), spacing: 8), count: isWide ? 2 : 1),
-                    spacing: 8
-                ) {
-                    ForEach(items) {
-                        TrayCell(
-                            item: $0, size: cell, isPicked: model.picked == $0.id, isHopping: model.hopping == $0.id,
-                            model: model)
-                    }
-                }
+            let isWide = model.items.count > 4
+            tray(isWide ? CGSize(width: Self.cell, height: Self.cell) : CGSize(width: 128, height: 116), isWide)
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.dusk.opacity(0.62)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func tray(_ cell: CGSize, _ isWide: Bool) -> some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.fixed(cell.width), spacing: 8), count: isWide ? 2 : 1), spacing: 8
+        ) {
+            ForEach(model.items) {
+                TrayCell(
+                    item: $0, size: cell, isPicked: model.picked == $0.id, isHopping: model.hopping == $0.id,
+                    model: model)
             }
-            .padding(8)
-            .frame(width: (cell.width + 8) * (isWide ? 2 : 1) + 8)
-            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.dusk.opacity(0.62)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) { if model.figure == nil { keep } }
+        }
+        .frame(width: (cell.width + 8) * (isWide ? 2 : 1) - 8)
+    }
+
+    private var bricks: some View {
+        let picked = model.items.first { $0.id == model.picked }
+        return Drawer(panel: .bricks, name: "積木", width: 84, isPicked: picked != nil, model: model) {
+            if let shown = picked ?? model.items.first {
+                Image(
+                    uiImage: Pictures.brick(
+                        shown.kind, shown.color, turn: shown.turn, size: CGSize(width: 84, height: 64)))
+            }
+        } content: {
+            VStack(spacing: 8) {
+                pages
+                tray(CGSize(width: Self.cell, height: Self.cell), true)
+            }
         }
     }
 
     private var pages: some View {
-        HStack(spacing: 8) {
-            page(0, symbol: "cube.fill", side: 30, name: "積木")
-            page(1, symbol: "face.smiling.fill", side: 38, name: "造型")
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                page(0, symbol: "cube.fill", side: 28, name: "積木")
+                page(1, symbol: "triangle.fill", side: 27, name: "形狀")
+            }
+            HStack(spacing: 8) {
+                page(2, symbol: "face.smiling.fill", side: 34, name: "動物")
+                page(3, symbol: "car.fill", side: 28, name: "小東西")
+            }
         }
     }
 
@@ -136,7 +163,7 @@ struct BuildScreen: View {
             Image(systemName: symbol)
                 .font(.system(size: side, weight: .bold))
                 .foregroundColor(isOpen ? .ink : .ivory)
-                .frame(width: Self.cell, height: Self.swatch)
+                .frame(width: Self.cell, height: 56)
                 .background(
                     RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.ivory.opacity(isOpen ? 1 : 0.08))
                 )
@@ -199,6 +226,56 @@ struct BuildScreen: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct Drawer<Thumbnail: View, Content: View>: View {
+    let panel: BuildModel.Panel
+    let name: String
+    let width: CGFloat
+    var isPicked = false
+    @ObservedObject var model: BuildModel
+    @ViewBuilder let thumbnail: Thumbnail
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let isOpen = !model.closed.contains(panel)
+        let isHopping = model.hopping == panel.rawValue
+        VStack(spacing: 8) {
+            Button {
+                model.toggle(panel)
+            } label: {
+                VStack(spacing: 2) {
+                    if !isOpen { thumbnail.frame(height: 64).transition(.opacity) }
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 20, weight: .heavy))
+                        .rotationEffect(.degrees(isOpen ? 0 : 180))
+                        .foregroundColor(.ivory)
+                        .frame(height: isOpen ? 44 : 22)
+                }
+                .padding(.bottom, isOpen ? 0 : 6)
+                .frame(minWidth: width, maxWidth: isOpen ? .infinity : width)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous).fill(
+                        Color.ivory.opacity(!isOpen && isPicked || isHopping ? 0.24 : 0.08))
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(Text(isOpen ? "收起\(name)" : "打開\(name)"))
+            .accessibilityIdentifier("fold-\(panel.rawValue)")
+            if isOpen { content.transition(.opacity) }
+        }
+        .fixedSize()
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.dusk.opacity(0.62)))
+        .offset(y: isHopping && !reduceMotion ? -7 : 0)
+        .animation(
+            isHopping ? .easeInOut(duration: 0.24).repeatCount(5, autoreverses: true) : .easeOut(duration: 0.15),
+            value: isHopping
+        )
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: isOpen)
     }
 }
 
@@ -356,6 +433,22 @@ extension BrickKind {
         case .cone: return "尖帽子"
         case .flower: return "花"
         case .star: return "星星"
+        case .b13: return "短條積木"
+        case .b23: return "中積木"
+        case .roof: return "屋頂"
+        case .dome: return "圓頂"
+        case .pillar: return "圓柱"
+        case .corner: return "圓角積木"
+        case .mouth: return "嘴巴"
+        case .beak: return "鳥嘴"
+        case .ear: return "耳朵"
+        case .horn: return "角"
+        case .crown: return "皇冠"
+        case .paw: return "腳掌"
+        case .door: return "門"
+        case .tree: return "樹"
+        case .flag: return "旗子"
+        case .heart: return "愛心"
         }
     }
 }

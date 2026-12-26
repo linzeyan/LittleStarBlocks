@@ -46,17 +46,22 @@ enum Pictures {
         view.yaw = 0.5
         view.pitch = 0.55
         view.size = size
-        let isSmall = kind.width == 1 || kind == .star
-        let least = isSmall ? SIMD2<Float>(0.8, 0.6) : SIMD2(1.3, 1.1)
-        let half = SIMD3(
-            max(least.x, Float(brick.width) / 2 + 0.05), 0, max(least.y, Float(brick.depth) / 2 + 0.05))
+        let isToy = !(0..<kind.width).contains { kind.hasStud(column: $0, row: 0) }
+        let least = kind.width == 1 || isToy ? SIMD2<Float>(0.8, 0.6) : SIMD2(1.3, 1.1)
+        let far = BrickNodes.geometry(kind, color).boundingBox.max
+        let body = isToy ? SIMD2(far.x, far.z) : SIMD2(Float(kind.width), Float(kind.depth)) / 2
+        let side = turn.isMultiple(of: 2) ? body : SIMD2(body.y, body.x)
+        let half = SIMD3(max(least.x, side.x + 0.05), 0, max(least.y, side.y + 0.05))
         view.fit(corners(half, height: 1.45), in: CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3))
         return render(brick, view)
     }
 
-    static func warmUp(_ figures: [Figure]) {
+    static func warmUp(_ figures: [Figure], side: CGFloat) async {
         for kind in BrickKind.pages[0] { _ = brick(kind, .red, turn: 0, size: CGSize(width: 84, height: 64)) }
-        if let first = figures.first { _ = figure(first, side: 64) }
+        for toy in figures {
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            _ = figure(toy, side: side)
+        }
     }
 
     static func held(_ brick: Brick, like view: Viewpoint, at place: SIMD3<Float>) -> UIImage {
@@ -80,8 +85,26 @@ enum Pictures {
     }
 
     static func figure(_ figure: Figure, side: CGFloat) -> UIImage {
-        cached("\(figure.id) \(side)") { drawn(figure, side: side) }
+        cached(key(figure, side)) {
+            defer { lastFigure = CACurrentMediaTime() }
+            return drawn(figure, side: side)
+        }
     }
+
+    static func ready(_ figure: Figure, side: CGFloat) -> UIImage? {
+        cache.object(forKey: key(figure, side) as NSString)
+    }
+
+    static func figureInTurn(_ figure: Figure, side: CGFloat) async throws -> UIImage {
+        while ready(figure, side: side) == nil, CACurrentMediaTime() - lastFigure < 0.012 {
+            try await Task.sleep(nanoseconds: 16_000_000)
+        }
+        return self.figure(figure, side: side)
+    }
+
+    private static var lastFigure: CFTimeInterval = 0
+
+    private static func key(_ figure: Figure, _ side: CGFloat) -> String { "\(figure.id) \(side)" }
 
     private static func drawn(_ figure: Figure, side: CGFloat) -> UIImage {
         let stage = Stage(showsMoon: false, background: UIColor.clear)

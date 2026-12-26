@@ -116,30 +116,26 @@ struct ShelfView: View {
     @State private var asked: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let side: CGFloat = 264
-    private static let gap: CGFloat = 24
-    private static let margin: CGFloat = 48
-    private static let labelHeight: CGFloat = 64
+    private static let gap: CGFloat = 16
+    private static let margin: CGFloat = 24
+    private static let nameHeight: CGFloat = 46
+
+    static func side(in height: CGFloat, count: Int) -> CGFloat {
+        let row = count > 9 ? (height - margin - gap * 2) / 2.5 : (height - margin * 2 - gap * 2) / 3
+        return (row - nameHeight).rounded(.down)
+    }
 
     var body: some View {
         let shelf = app.shelf
         GeometryReader { proxy in
-            let isWide = shelf.count > 3
-            let room = proxy.size.width - Self.margin * 2 - Self.gap * 2
-            let side = isWide ? Self.side : min(300, room / 3)
-            if isWide {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: Self.gap) {
-                        ForEach(shelf) { card($0, side: side) }
-                    }
-                    .padding(.horizontal, Self.margin)
-                    .frame(height: proxy.size.height)
-                }
-            } else {
-                HStack(spacing: Self.gap) {
+            let side = Self.side(in: proxy.size.height, count: shelf.count)
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 3), spacing: Self.gap
+                ) {
                     ForEach(shelf) { card($0, side: side) }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(Self.margin)
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: shelf.map(\.id))
@@ -155,7 +151,7 @@ struct ShelfView: View {
     private func card(_ figure: Figure, side: CGFloat) -> some View {
         let index = app.own.firstIndex { $0.figureID == figure.id }
         let name = index.map { "\(figure.name)\($0 + 1)" } ?? figure.name
-        return VStack(spacing: 18) {
+        return VStack(spacing: 0) {
             Button {
                 app.open(figure)
             } label: {
@@ -172,9 +168,9 @@ struct ShelfView: View {
                     trash(figure, name: name, number: index + 1)
                 } else {
                     Text(figure.name).font(.round(24)).foregroundColor(.ivory).accessibilityHidden(true)
+                        .frame(height: Self.nameHeight, alignment: .bottom)
                 }
             }
-            .frame(height: Self.labelHeight, alignment: index == nil ? .top : .center)
         }
         .frame(width: side)
         .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -215,12 +211,28 @@ struct ShelfView: View {
             Ellipse().fill(Color(Palette.moon).opacity(isDone ? 1 : 0.45))
                 .frame(width: side * 0.94, height: side * 0.3)
                 .offset(y: side * 0.06)
-            Image(uiImage: Pictures.figure(figure, side: side))
+            ToyPicture(figure: figure, side: side)
                 .grayscale(isDone ? 0 : 1)
                 .contrast(isDone ? 1 : 0.62)
                 .brightness(isDone ? 0 : 0.2)
                 .colorMultiply(isDone ? .white : Color(Palette.moonStar))
         }
         .contentShape(Rectangle())
+    }
+}
+
+private struct ToyPicture: View {
+    let figure: Figure
+    let side: CGFloat
+    @State private var picture: UIImage?
+
+    var body: some View {
+        Image(uiImage: Pictures.ready(figure, side: side) ?? picture ?? UIImage())
+            .resizable()
+            .frame(width: side, height: side)
+            .task(id: side) {
+                guard let drawn = try? await Pictures.figureInTurn(figure, side: side) else { return }
+                picture = drawn
+            }
     }
 }

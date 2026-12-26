@@ -11,6 +11,10 @@ final class SoundBox {
         case drive
         case roar
         case dance
+        case quack
+        case sway
+        case fly
+        case wave
     }
 
     static let melody = Array("CCGGAAGFFEEDDCGGFFEEDGGFFEEDCCGGAAGFFEEDDC").map { "note-\($0)" }

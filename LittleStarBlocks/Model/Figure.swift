@@ -11,11 +11,15 @@ struct Figure: Identifiable, Equatable {
     var pieces: [Piece] = []
     var pivots: [String: SIMD3<Float>] = [:]
 
-    enum Show: String {
+    enum Show: String, CaseIterable {
         case bark
         case drive
         case roar
         case dance
+        case quack
+        case sway
+        case fly
+        case wave
     }
 
     var show = Show.bark

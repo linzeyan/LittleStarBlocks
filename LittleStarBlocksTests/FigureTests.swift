@@ -4,7 +4,7 @@ import XCTest
 
 final class FigureTests: XCTestCase {
     func testEveryFigureCanBeBuiltFromTheGroundUp() {
-        XCTAssertGreaterThanOrEqual(Figure.all.count, 3)
+        XCTAssertEqual(Figure.all.count, 9, "a file with a mistake in it is left out of the shelf")
         for figure in Figure.all {
             var board = Board()
             for brick in figure.pieces.map(\.brick).sorted(by: { $0.level < $1.level }) {
@@ -23,6 +23,14 @@ final class FigureTests: XCTestCase {
             for part in Set(figure.pieces.map(\.part)) where part != "body" {
                 XCTAssertNotNil(figure.pivots[part], "\(figure.id) \(part)")
             }
+        }
+    }
+
+    func testEveryShowHasItsOwnSound() {
+        for show in Figure.Show.allCases {
+            XCTAssertNotNil(SoundBox.Effect(rawValue: show.rawValue), "\(show)")
+            XCTAssertNotNil(
+                Bundle.main.url(forResource: show.rawValue, withExtension: "m4a", subdirectory: "Sounds"), "\(show)")
         }
     }
 

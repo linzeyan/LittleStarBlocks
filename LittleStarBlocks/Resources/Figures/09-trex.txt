@@ -1,0 +1,38 @@
+name 暴龍
+show roar
+part body
+b12 green -3 -1 0 0
+paw green -3 0 0 0
+b12 green 1 -1 0 0
+paw green 1 0 0 0
+b22 green -3 -1 1 0
+b22 green 1 -1 1 0
+b23 green -3 -2 2 1
+b23 green 1 -2 2 1
+b44 green -2 -3 3 0
+b24 green -2 -2 4 0
+b22 yellow -1 0 4 0
+b13 green -2 0 4 1
+b13 green 1 0 4 1
+b24 green -2 -1 5 0
+b14 yellow -2 1 5 0
+b24 green -2 -1 6 0
+b24 green -2 1 6 1
+b24 green 0 1 6 1
+b24 green -2 -1 7 0
+b22 red -1 1 7 0
+horn white -2 2 7 0
+horn white 1 2 7 0
+horn white -2 4 7 0
+horn white 1 4 7 0
+part tail
+pivot tail 0 4.8 -3
+b24 green -1 -6 4 1
+slope green -1 -7 5 2
+part head
+pivot head 0 9.6 -1
+b24 green -2 -1 8 0
+b24 green -2 1 8 1
+b24 green 0 1 8 1
+eye green -2 0 9 0
+eye green 0 0 9 0

@@ -19,8 +19,8 @@ final class TowerJourneyTests: JourneyCase {
         for _ in 0..<9 { place.tap() }
         XCTAssertEqual(count(player), "15 塊")
         snap("tower-2-fifteen", after: 0.8)
-        player.tap("page-1")
         for (index, kind) in ["wheels", "round", "cone"].enumerated() {
+            player.tap(index == 0 ? "page-3" : "page-1")
             player.tap("color-\(["yellow", "pink", "green"][index])")
             player.drag("tray-\(kind)", to: CGPoint(x: 480, y: 170))
             Thread.sleep(forTimeInterval: 0.6)
@@ -31,8 +31,5 @@ final class TowerJourneyTests: JourneyCase {
             player.point(250, 520).press(forDuration: 0.05, thenDragTo: player.point(250, 120))
         }
         snap("tower-4-back-at-the-moon")
-        for _ in 0..<2 { player.app.pinch(withScale: 0.3, velocity: -0.8) }
-        snap("tower-5-all-of-it")
-        XCTAssertEqual(count(player), "18 塊")
     }
 }

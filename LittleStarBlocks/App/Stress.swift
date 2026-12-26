@@ -37,8 +37,7 @@
 
         private func idle() async {
             await watch("home, untouched", 5)
-            app.openShelf()
-            await pause(1)
+            await drive("open the shelf", 1) { [app] step in if step == 1 { app.openShelf() } }
             await watch("shelf, untouched", 5)
             app.openFree()
             await pause(1)
@@ -49,6 +48,10 @@
             open(bricks: 300)
             await pause(1.5)
             await watch("free, 300 bricks, untouched", 5)
+            app.build?.toggle(.bricks)
+            app.build?.toggle(.colors)
+            await pause(1)
+            await watch("free, 300 bricks, both panels folded, untouched", 5)
             app.open(app.figures[0])
             await pause(1)
             await watch("puppy, nothing placed, untouched", 9)
@@ -83,6 +86,21 @@
                 build.pinched(by: 1.5 + 0.9 * sin(Double(step) / 30), at: CGPoint(x: 470, y: 380))
             }
             build.pinchEnded()
+            for (name, panel) in [("tray", BuildModel.Panel.bricks), ("colours", .colors)] {
+                time("fold the \(name)") {
+                    build.toggle(panel)
+                    draw(build)
+                }
+                await pause(0.7)
+            }
+            build.surfaceBegan(id: id, at: CGPoint(x: 470, y: 30))
+            await drive("turn the moon, 300 bricks, both panels folded", 5) { [id] step in
+                build.moved(id: id, to: CGPoint(x: 470 + 250 * sin(Double(step) / 30), y: 30))
+            }
+            build.ended(id: id, at: .zero)
+            await drive("fold and unfold, 300 bricks", 5) { step in
+                if step % 40 == 0 { build.toggle(step % 80 == 0 ? .bricks : .colors) }
+            }
             for figure in app.figures + [Figure(Store.Own(bricks: Self.pile(100).centered))] {
                 app.open(figure)
                 finish()
@@ -90,6 +108,13 @@
                 await drive("show: \(figure.show.rawValue), \(figure.pieces.count) bricks", 3.2) { _ in }
             }
             app.openFree()
+            for page in [1, 2, 3, 0] {
+                time("first look at page \(page), 8 new kinds") {
+                    build.page = page
+                    draw(build)
+                }
+                await pause(0.3)
+            }
             for color in BrickColor.allCases {
                 time("another colour, 8 pictures") {
                     build.color = color
@@ -121,7 +146,8 @@
                 var kept: Figure?
                 log("keep \(size) bricks", [clock { kept = app.keep(bricks) }])
                 guard let kept else { return }
-                log("shelf picture of \(size)", [clock { _ = Pictures.figure(kept, side: ShelfView.side) }])
+                let side = ShelfView.side(in: 768, count: app.shelf.count)
+                log("shelf picture of \(size)", [clock { _ = Pictures.figure(kept, side: side) }])
                 log("open the shape of \(size)", [clock { app.open(kept) }])
                 await pause(0.7)
                 var times: [Double] = []
@@ -244,9 +270,9 @@
 
         private func scroll() async {
             guard let view = find(UIScrollView.self) else { return log("no scroll view", []) }
-            let end = view.contentSize.width - view.bounds.width
+            let end = view.contentSize.height - view.bounds.height
             await drive("scroll past 60 own shapes", 8) { step in
-                view.contentOffset.x = min(end, end * CGFloat(step) / 440)
+                view.contentOffset.y = min(end, end * CGFloat(step) / 440)
             }
         }
 

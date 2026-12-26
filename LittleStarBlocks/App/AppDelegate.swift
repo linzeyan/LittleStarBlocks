@@ -32,7 +32,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if PROBE
             Probe.run(model)
         #endif
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Pictures.warmUp(model.figures) }
+        Task {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            let side = ShelfView.side(in: window.bounds.height, count: model.shelf.count)
+            await Pictures.warmUp(Array(model.shelf.prefix(9)), side: side)
+        }
     }
 
     func sceneWillResignActive(_ scene: UIScene) {

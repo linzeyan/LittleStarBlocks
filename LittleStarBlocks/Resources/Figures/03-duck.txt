@@ -1,0 +1,27 @@
+name 小鴨
+show quack
+part body
+b44 yellow -2 -4 0 0
+corner yellow -2 0 0 3
+corner yellow 0 0 0 0
+b23 white -3 -3 1 1
+b23 yellow -1 -3 1 1
+b23 white 1 -3 1 1
+b24 yellow -2 0 1 0
+part tail
+pivot tail 0 1.2 -4
+slope yellow -1 -5 1 2
+part head
+pivot head 0 2.4 -1
+b24 yellow -2 -2 2 0
+b14 yellow -2 0 2 0
+b11 yellow -2 1 2 0
+slope orange -1 1 2 0
+b11 yellow 1 1 2 0
+b24 yellow -2 -2 3 0
+eye yellow -2 0 3 0
+eye yellow 0 0 3 0
+corner yellow 0 0 4 0
+corner yellow 0 -2 4 1
+corner yellow -2 -2 4 2
+corner yellow -2 0 4 3

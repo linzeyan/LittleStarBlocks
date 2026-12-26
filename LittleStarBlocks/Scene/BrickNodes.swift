@@ -57,6 +57,8 @@ enum BrickNodes {
         case .glass: return plastic(UIColor(hex: 0xBFE9FA))
         case .leaf: return plastic(UIColor(hex: 0x2FA45A))
         case .gold: return plastic(Palette.star)
+        case .wood: return plastic(UIColor(hex: 0xA9714B))
+        case .blush: return plastic(UIColor(hex: 0xFFA3B8))
         }
     }
 
@@ -126,19 +128,108 @@ enum BrickNodes {
             mesh.peg(Mesh.circle(0.1, sides: 12), height: 0.9, bevel: 0.02)
             mesh.paint = .brick
             mesh.transform = Mesh.move(0, 0.82, 0) * Mesh.turn(0.42, SIMD3(1, 0, 0))
-            mesh.peg(Mesh.petals(0.49), height: 0.16, bevel: 0.06)
+            mesh.peg(Mesh.petals(0.49), height: 0.16, bevel: 0.06, hasBack: true)
             mesh.paint = .gold
             mesh.transform = Mesh.move(0, 0.82, 0) * Mesh.turn(0.42, SIMD3(1, 0, 0)) * Mesh.move(0, 0.15, 0)
-            mesh.peg(Mesh.circle(0.18, sides: 20), height: 0.08, bevel: 0.04)
+            mesh.peg(Mesh.circle(0.18, sides: 20), height: 0.08, bevel: 0.04, hasBack: true)
             mesh.paint = .brick
         case .star:
             mesh.peg(Mesh.circle(0.42, sides: 24), height: 0.16, bevel: 0.05)
             mesh.transform =
                 Mesh.move(0, 0.63, 0) * Mesh.turn(.pi / 2 - 0.3, SIMD3(1, 0, 0)) * Mesh.move(0, -0.16, 0)
-            mesh.peg(Mesh.star(0.62, inner: 0.52), height: 0.32, bevel: 0.08)
+            mesh.peg(Mesh.star(0.62, inner: 0.52), height: 0.32, bevel: 0.08, hasBack: true)
+        case .heart:
+            mesh.peg(Mesh.circle(0.42, sides: 24), height: 0.16, bevel: 0.05)
+            mesh.transform =
+                Mesh.move(0, 0.7, 0) * Mesh.turn(.pi / 2 - 0.3, SIMD3(1, 0, 0)) * Mesh.move(0, -0.17, 0)
+            mesh.peg(Mesh.heart(0.64), height: 0.34, bevel: 0.1, hasBack: true)
+        case .roof:
+            let z = depth / 2
+            mesh.prism(
+                [
+                    SIMD2(z, 0), SIMD2(z, 0.24), SIMD2(0.1, height), SIMD2(-0.1, height), SIMD2(-z, 0.24),
+                    SIMD2(-z, 0),
+                ], from: -width / 2, to: width / 2, bevel: bevel)
+        case .dome:
+            let curve = (0...12).map { step -> SIMD2<Float> in
+                let angle = Float(step) / 12 * .pi / 2
+                return SIMD2(cos(angle) * width / 2, 0.2 + sin(angle) * (height - 0.2))
+            }
+            mesh.lathe([SIMD2(width / 2, 0)] + curve, sides: 40, isSmooth: true)
+        case .corner:
+            let side = width / 2
+            let curve = (0...12).map { step -> SIMD2<Float> in
+                let angle = Float(step - 12) / 12 * .pi / 2
+                return SIMD2(cos(angle) * width - side, sin(angle) * width + side)
+            }
+            mesh.transform = Mesh.turn(.pi / 2, SIMD3(0, 0, 1))
+            mesh.prism(curve + [SIMD2(-side, side)], from: 0, to: height, bevel: bevel)
+        case .pillar:
+            mesh.peg(Mesh.circle(0.47, sides: 28), height: height, bevel: bevel)
+        case .beak:
+            mesh.transform = Mesh.move(0, 0, -depth / 4 - gap / 2)
+            mesh.box(SIMD3(width, height, depth / 2), bevel: bevel)
+            mesh.paint = .gold
+            mesh.transform = Mesh.move(0, 0.58, -0.08) * Mesh.turn(.pi / 2, SIMD3(1, 0, 0))
+            mesh.lathe(
+                [
+                    SIMD2(0.54, 0), SIMD2(0.52, 0.2), SIMD2(0.42, 0.5), SIMD2(0.24, 0.84), SIMD2(0.1, 1),
+                    SIMD2(0, 1.04),
+                ], sides: 32, isSmooth: true)
+            mesh.paint = .brick
+        case .ear:
+            let edge = [Float(0), 0.2, 0.4, 0.6, 0.8, 0.93].map { SIMD2(0.7 * (1 - pow($0, 1.4)), $0 * 1.28) }
+            let outline = edge + edge.reversed().map { $0 * SIMD2(-1, 1) }
+            mesh.transform = Mesh.turn(.pi / 2, SIMD3(0, 1, 0))
+            mesh.prism(outline, from: -0.3, to: 0.24, bevel: 0.07)
+            mesh.paint = .blush
+            mesh.prism(outline.map { $0 * 0.58 + SIMD2(0, 0.16) }, from: -0.36, to: -0.2, bevel: 0.03)
+            mesh.paint = .brick
+        case .horn:
+            mesh.peg(Mesh.circle(0.42, sides: 28), height: 0.16, bevel: 0.05)
+            let rings = (0..<5).flatMap { ring -> [SIMD2<Float>] in
+                let low = 0.29 - Float(ring) * 0.048
+                let base = 0.14 + Float(ring) * 0.2
+                return [SIMD2(low - 0.05, base), SIMD2(low, base + 0.05), SIMD2(low - 0.05, base + 0.19)]
+            }
+            mesh.lathe(rings + [SIMD2(0, height)], sides: 28)
+        case .crown:
+            mesh.peg(Mesh.circle(0.82, sides: 40), height: 0.5, bevel: 0.06)
+            for index in 0..<6 {
+                let around = Mesh.turn(Float(index) / 3 * .pi, SIMD3(0, 1, 0)) * Mesh.move(0, 0, 0.58)
+                mesh.paint = .brick
+                mesh.transform = around
+                mesh.lathe([SIMD2(0.24, 0.42), SIMD2(0.2, 0.62), SIMD2(0.05, 1.08), SIMD2(0, 1.1)], sides: 20)
+                mesh.paint = .gold
+                mesh.transform = around * Mesh.move(0, 1.08, 0)
+                mesh.ball(0.11)
+            }
+        case .tree:
+            mesh.paint = .wood
+            mesh.peg(Mesh.circle(0.36, sides: 24), height: 0.1, bevel: 0.04)
+            mesh.peg(Mesh.circle(0.17, sides: 20), height: 0.6, bevel: 0.03)
+            mesh.paint = .brick
+            for (place, radius) in [
+                (SIMD3<Float>(0, 0.82, 0), Float(0.37)), (SIMD3(-0.36, 0.62, 0.14), 0.29),
+                (SIMD3(0.36, 0.64, 0.1), 0.3), (SIMD3(0.02, 0.64, -0.34), 0.3),
+            ] {
+                mesh.transform = Mesh.move(place.x, place.y, place.z)
+                mesh.ball(radius)
+            }
+        case .flag:
+            mesh.paint = .light
+            mesh.transform = Mesh.move(-0.6, 0, 0)
+            mesh.peg(Mesh.circle(0.34, sides: 24), height: 0.14, bevel: 0.05)
+            mesh.peg(Mesh.circle(0.08, sides: 14), height: height, bevel: 0.03)
+            mesh.paint = .brick
+            mesh.transform = Mesh.turn(.pi / 2, SIMD3(0, 1, 0))
+            mesh.prism(
+                [SIMD2(-0.54, 0.44), SIMD2(0.8, 0.72), SIMD2(0.8, 0.86), SIMD2(-0.54, 1.14)], from: -0.09, to: 0.09,
+                bevel: 0.04)
         default:
             mesh.box(SIMD3(width, height, depth), bevel: bevel)
         }
+        mesh.paint = .brick
         for row in 0..<kind.depth where kind != .round {
             for column in 0..<kind.width where kind.hasStud(column: column, row: row) {
                 mesh.transform = Mesh.move(
@@ -174,6 +265,40 @@ enum BrickNodes {
                 mesh.ribbon(arc, width: 0.09)
             }
             mesh.ribbon([SIMD2(0, 0.48), SIMD2(0, 0.66)], width: 0.09)
+        case .mouth:
+            mesh.paint = .dark
+            mesh.transform = facing(0, 0.72)
+            let smile = (0...16).map { step -> SIMD2<Float> in
+                let angle = Float(step) / 16 * .pi
+                return SIMD2(cos(angle) * 0.62, sin(angle) * 0.52 - 0.12)
+            }
+            mesh.peg(smile, height: 0.06, bevel: 0.03)
+            mesh.paint = .blush
+            mesh.transform = facing(0, 0.44, 0.05)
+            mesh.peg(Mesh.circle(1, sides: 24).map { $0 * SIMD2(0.3, 0.15) }, height: 0.05, bevel: 0.03)
+            mesh.paint = .light
+            mesh.transform = Mesh.move(0, 0.7, front + 0.07)
+            mesh.box(SIMD3(0.7, 0.11, 0.05), bevel: 0.02)
+        case .paw:
+            mesh.paint = .light
+            for x in [Float(-0.58), 0, 0.58] {
+                mesh.transform = facing(x, 0.3, -0.02)
+                mesh.peg(Mesh.circle(0.25, sides: 24), height: 0.2, bevel: 0.1)
+            }
+        case .door:
+            for side in [Float(0), .pi] {
+                let face = Mesh.turn(side, SIMD3(0, 1, 0))
+                mesh.paint = .wood
+                mesh.transform = face * facing(0, 0.52)
+                let panel = (0...12).map { step -> SIMD2<Float> in
+                    let angle = Float.pi + Float(step) / 12 * .pi
+                    return SIMD2(cos(angle) * 0.56, sin(angle) * 0.5)
+                }
+                mesh.peg(panel + [SIMD2(0.56, 0.5), SIMD2(-0.56, 0.5)], height: 0.07, bevel: 0.03)
+                mesh.paint = .gold
+                mesh.transform = face * facing(0.34, 0.46, 0.06)
+                mesh.peg(Mesh.circle(0.1, sides: 18), height: 0.08, bevel: 0.04)
+            }
         case .window:
             mesh.paint = .glass
             for side in [Float(0), .pi] {

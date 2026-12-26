@@ -9,6 +9,10 @@ final class FigureJourneyTests: JourneyCase {
         player.tap("home-figures")
         XCTAssertTrue(player.element("figure-01-puppy").waitForExistence(timeout: 5))
         snap("2-shelf")
+        let figures = player.app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'figure-'"))
+        XCTAssertEqual(figures.count, 9)
+        XCTAssertTrue(figures.allElementsBoundByIndex.allSatisfy(\.isHittable), "all of them without scrolling")
         player.tap("figure-01-puppy")
         XCTAssertTrue(player.element("tray-b12-white").waitForExistence(timeout: 5))
         snap("3-puppy-start")

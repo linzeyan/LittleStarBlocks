@@ -70,7 +70,12 @@ struct Viewpoint: Equatable {
             if height <= rect.height, half <= rect.width / 2 { high = distance } else { low = distance }
         }
         distance = high
+        settle(points, in: rect)
+    }
+
+    mutating func settle(_ points: [SIMD3<Float>], in rect: CGRect) {
         let ys = points.map { project($0).y }
-        center.y += rect.midY - (ys.max()! + ys.min()!) / 2
+        let spare = max(0, rect.height - (ys.max()! - ys.min()!))
+        center.y += rect.maxY - spare / 2 - ys.max()!
     }
 }

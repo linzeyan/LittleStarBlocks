@@ -9,7 +9,7 @@ final class TowerTests: XCTestCase {
 
     private var url: URL!
     private var app: AppModel!
-    private let area = CGRect(x: 164, y: 14, width: 624, height: 740)
+    private let area = CGRect(x: 92, y: 14, width: 696, height: 740)
     private let tray = CGPoint(x: 900, y: 380)
 
     override func setUp() async throws {
@@ -18,6 +18,15 @@ final class TowerTests: XCTestCase {
     }
 
     override func tearDown() async throws { Store(url: url).erase() }
+
+    private func area(in size: CGSize, _ closed: Set<BuildModel.Panel>) -> CGRect {
+        let left: CGFloat = closed.contains(.colors) ? 16 : 92
+        let right: CGFloat = closed.contains(.bricks) ? 16 : 236
+        return CGRect(x: left, y: 14, width: size.width - left - right, height: size.height - 28)
+    }
+
+    private let screens = [CGSize(width: 1024, height: 768), CGSize(width: 1133, height: 744)]
+    private let folds: [Set<BuildModel.Panel>] = [[], [.colors], [.bricks], [.colors, .bricks]]
 
     private func open(_ figure: Figure? = nil, with board: Board = Board()) throws -> BuildModel {
         app.update { $0.board = board }
@@ -91,20 +100,26 @@ final class TowerTests: XCTestCase {
     }
 
     func test_regression_fb20261226d_theNextPlaceNeverShrinksOrLeavesTheScreen() throws {
-        for (x, z) in [(-1, -1), (-3, -8), (5, 3), (-7, 2)] {
-            var first: Float = 0
-            for levels in 1...40 {
-                let model = try open(with: tower(levels, x: x, z: z))
-                let view = model.stage.viewpoint
-                let place = Aim.center(.b22, next(on: model.board, x: x, z: z))
-                let point = view.project(place)
-                let situation = "\(levels) levels at \(x), \(z)"
-                let stud = view.focal / view.depth(place)
-                if levels == 1 { first = stud }
-                XCTAssertGreaterThan(stud, first * 0.97, "the bricks got smaller, \(situation)")
-                XCTAssertGreaterThan(point.y, area.minY + 40, "no room for the brick in the hand, \(situation)")
-                XCTAssertLessThan(point.y, area.maxY - BuildModel.lift, "no room for the finger, \(situation)")
-                XCTAssertTrue(area.minX...area.maxX ~= point.x, situation)
+        for size in screens {
+            for closed in folds {
+                let area = area(in: size, closed)
+                for (x, z) in [(-1, -1), (-3, -8), (5, 3), (-7, 2)] {
+                    var first: Float = 0
+                    for levels in Array(1...12) + [25, 40] {
+                        let model = try open(with: tower(levels, x: x, z: z))
+                        model.layout(size: size, area: area)
+                        let view = model.stage.viewpoint
+                        let place = Aim.center(.b22, next(on: model.board, x: x, z: z))
+                        let point = view.project(place)
+                        let situation = "\(levels) levels at \(x), \(z), \(size.width) wide, closed: \(closed)"
+                        let stud = view.focal / view.depth(place)
+                        if levels == 1 { first = stud }
+                        XCTAssertGreaterThan(stud, first * 0.97, "the bricks got smaller, \(situation)")
+                        XCTAssertGreaterThan(point.y, area.minY + 40, "no room for the brick in the hand, \(situation)")
+                        XCTAssertLessThan(point.y, area.maxY - BuildModel.lift, "no room for the finger, \(situation)")
+                        XCTAssertTrue(area.minX...area.maxX ~= point.x, situation)
+                    }
+                }
             }
         }
     }
@@ -168,6 +183,77 @@ final class TowerTests: XCTestCase {
         let brick = try XCTUnwrap(model.board.bricks.first)
         tap(model.stage.viewpoint.project(brick.center + SIMD3(0, 0.6, 0)), model)
         XCTAssertEqual(model.board.bricks.map(\.turn), [1])
+    }
+
+    // MARK: Folding the colours and the tray
+
+    func testFoldingAPanelMakesTheBricksBiggerAndTheTowerStaysInSight() throws {
+        let size = screens[0]
+        for levels in [1, 5, 12, 40] {
+            let model = try open(with: tower(levels))
+            func stud() -> Float { model.stage.viewpoint.focal / model.stage.viewpoint.distance }
+            let before = (stud(), model.stage.viewpoint)
+            for closed in folds.dropFirst() {
+                model.layout(size: size, area: area(in: size, closed))
+                XCTAssertGreaterThan(stud(), before.0 * 1.08, "\(levels) levels, closed: \(closed)")
+                XCTAssertTrue(area(in: size, closed).contains(screen(next(on: model.board), model)))
+            }
+            model.layout(size: size, area: area)
+            XCTAssertEqual(stud(), before.0, accuracy: 0.01)
+            XCTAssertEqual(model.stage.viewpoint.target.y, before.1.target.y, accuracy: 0.5)
+        }
+    }
+
+    func testFoldingLeavesAChildWhoIsLookingAtTheGroundThere() throws {
+        let model = try open(with: tower(30))
+        for _ in 0..<6 { swipe(from: CGPoint(x: 250, y: 380), to: CGPoint(x: 250, y: 20), model) }
+        model.layout(size: screens[0], area: area(in: screens[0], [.colors, .bricks]))
+        XCTAssertEqual(model.stage.viewpoint.target.y, 0)
+    }
+
+    func testAPickedBrickKeepsStackingWhileTheTrayIsFolded() throws {
+        let model = try open()
+        pick(.b22, model)
+        model.toggle(.bricks)
+        XCTAssertEqual(model.closed, [.bricks])
+        for count in 1...5 {
+            tap(screen(next(on: model.board), model), model)
+            XCTAssertEqual(model.board.bricks.count, count)
+        }
+        model.toggle(.bricks)
+        XCTAssertEqual(model.closed, [])
+        XCTAssertEqual(model.picked, "b22")
+    }
+
+    func testAPanelStaysPutWhileABrickIsInTheHand() throws {
+        let model = try open()
+        let finger = Finger()
+        model.trayBegan(model.item(.b22), id: ObjectIdentifier(finger), at: tray)
+        model.moved(id: ObjectIdentifier(finger), to: CGPoint(x: 500, y: 400))
+        model.toggle(.bricks)
+        XCTAssertEqual(model.closed, [])
+        model.ended(id: ObjectIdentifier(finger), at: CGPoint(x: 500, y: 400))
+        model.toggle(.bricks)
+        XCTAssertEqual(model.closed, [.bricks])
+    }
+
+    func testTheHandShowsABrickThatIsOnTheOpenPage() async throws {
+        let model = try open()
+        model.trayFrames = ["b22": CGRect(x: 820, y: 200, width: 92, height: 92)]
+        for _ in 0..<80 where model.hint == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(model.hint?.item.kind, .b22)
+        model.page = 2
+        XCTAssertNil(model.hint)
+        XCTAssertNil(model.hopping)
+    }
+
+    func testAFoldedTrayAsksToBeOpenedWhenNothingHappens() async throws {
+        let model = try open()
+        model.trayFrames = ["b22": CGRect(x: 820, y: 200, width: 92, height: 92)]
+        model.toggle(.bricks)
+        for _ in 0..<80 where model.hopping == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(model.hopping, BuildModel.Panel.bricks.rawValue)
+        XCTAssertNil(model.hint, "no hand over a tray that is not there")
     }
 
     // MARK: Looking around a tall tower
@@ -293,6 +379,52 @@ final class TowerTests: XCTestCase {
         XCTAssertEqual(Set(BrickKind.pages.joined()), Set(BrickKind.allCases))
         XCTAssertEqual(BrickKind.pages.joined().count, BrickKind.allCases.count)
         XCTAssertTrue(BrickKind.pages.allSatisfy { $0.count == BuildModel.trayKinds })
+    }
+
+    private func triangles(_ kind: BrickKind) -> [[SIMD3<Float>]] {
+        var found: [[SIMD3<Float>]] = []
+        let geometry = BrickNodes.geometry(kind, .red)
+        let source = geometry.sources(for: .vertex)[0]
+        func place(_ index: Int) -> SIMD3<Float> {
+            source.data.withUnsafeBytes { bytes in
+                let start = source.dataOffset + index * source.dataStride
+                let numbers = (0..<3).map { bytes.loadUnaligned(fromByteOffset: start + $0 * 4, as: Float.self) }
+                return SIMD3(numbers[0], numbers[1], numbers[2])
+            }
+        }
+        for element in geometry.elements {
+            element.data.withUnsafeBytes { bytes in
+                let ids = (0..<element.primitiveCount * 3).map {
+                    Int(bytes.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self))
+                }
+                for start in stride(from: 0, to: ids.count, by: 3) {
+                    found.append((0..<3).map { place(ids[start + $0]) })
+                }
+            }
+        }
+        return found
+    }
+
+    func testNoToyIsHollowFromBehind() {
+        let faces: Set<BrickKind> = [.eye, .snout, .mouth, .beak, .paw]
+        for kind in BrickKind.allCases where !faces.contains(kind) {
+            let sum = triangles(kind).reduce(SIMD3<Float>()) { $0 + cross($1[1] - $1[0], $1[2] - $1[0]) / 2 }
+            XCTAssertLessThan(max(abs(sum.x), abs(sum.z)), 0.02, "\(kind) has an open side: \(sum)")
+        }
+    }
+
+    func testAStudIsClaimedExactlyWhereOneIsDrawn() {
+        for kind in BrickKind.allCases {
+            let high = triangles(kind).joined().filter { $0.y > Brick.height + 0.1 }
+            for row in 0..<kind.depth {
+                for column in 0..<kind.width {
+                    let x = Float(column) - Float(kind.width) / 2
+                    let z = Float(row) - Float(kind.depth) / 2
+                    let isDrawn = high.contains { x...(x + 1) ~= $0.x && z...(z + 1) ~= $0.z }
+                    XCTAssertEqual(kind.hasStud(column: column, row: row), isDrawn, "\(kind) \(column), \(row)")
+                }
+            }
+        }
     }
 
     func testNoPartIsInsideOut() {

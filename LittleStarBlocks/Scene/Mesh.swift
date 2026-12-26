@@ -9,6 +9,8 @@ struct Mesh {
         case glass
         case leaf
         case gold
+        case wood
+        case blush
     }
 
     private var positions: [SIMD3<Float>] = []
@@ -103,12 +105,16 @@ struct Mesh {
         return found + [rest]
     }
 
-    mutating func lathe(_ profile: [SIMD2<Float>], sides: Int) {
-        for index in 0..<(profile.count - 1) {
-            let (low, high) = (profile[index], profile[index + 1])
-            let slant = normalize(SIMD2(high.y - low.y, low.x - high.x))
-            let rings = [low, high].map { point in
-                (0..<sides).map { step -> UInt16 in
+    mutating func lathe(_ profile: [SIMD2<Float>], sides: Int, isSmooth: Bool = false) {
+        let slants = zip(profile, profile.dropFirst()).map { low, high in
+            normalize(SIMD2(high.y - low.y, low.x - high.x))
+        }
+        for index in slants.indices {
+            let before = isSmooth ? slants[max(0, index - 1)] : slants[index]
+            let after = isSmooth ? slants[min(slants.count - 1, index + 1)] : slants[index]
+            let rings = [(profile[index], before), (profile[index + 1], after)].map { point, beside in
+                let slant = normalize(slants[index] + beside)
+                return (0..<sides).map { step -> UInt16 in
                     let angle = Float(step) / Float(sides) * 2 * .pi
                     return vertex(
                         SIMD3(cos(angle) * point.x, point.y, sin(angle) * point.x),
@@ -131,7 +137,7 @@ struct Mesh {
             bevel: bevel)
     }
 
-    mutating func peg(_ outline: [SIMD2<Float>], height: Float, bevel: Float) {
+    mutating func peg(_ outline: [SIMD2<Float>], height: Float, bevel: Float, hasBack: Bool = false) {
         let count = outline.count
         let normals = (0..<count).map { index -> SIMD3<Float> in
             let tangent = normalize(outline[(index + 1) % count] - outline[(index + count - 1) % count])
@@ -154,6 +160,10 @@ struct Mesh {
             }
             indices[paint.rawValue] += [middle, lip[next], lip[index]]
         }
+        guard hasBack else { return }
+        let back = ring(0, 1) { _ in -top }
+        let center = vertex(.zero, -top)
+        for index in 0..<count { indices[paint.rawValue] += [center, back[index], back[(index + 1) % count]] }
     }
 
     mutating func ribbon(_ points: [SIMD2<Float>], width: Float) {
@@ -179,6 +189,14 @@ struct Mesh {
             elements: used.map { SCNGeometryElement(indices: indices[$0.rawValue], primitiveType: .triangles) })
     }
 
+    mutating func ball(_ radius: Float) {
+        lathe(
+            (0...10).map { step in
+                let angle = Float(step) / 10 * .pi
+                return SIMD2(sin(angle), -cos(angle)) * radius
+            }, sides: 24, isSmooth: true)
+    }
+
     static func circle(_ radius: Float, sides: Int) -> [SIMD2<Float>] {
         (0..<sides).map { index in
             let angle = Float(index) / Float(sides) * 2 * .pi
@@ -188,6 +206,14 @@ struct Mesh {
 
     static func petals(_ radius: Float) -> [SIMD2<Float>] {
         circle(1, sides: 60).map { $0 * radius * (0.8 + 0.2 * cos(5 * atan2($0.x, -$0.y))) }
+    }
+
+    static func heart(_ radius: Float) -> [SIMD2<Float>] {
+        (0..<60).map { index in
+            let angle = Float(index) / 60 * 2 * .pi
+            let y = 13 * cos(angle) - 5 * cos(2 * angle) - 2 * cos(3 * angle) - cos(4 * angle)
+            return SIMD2(16 * pow(sin(angle), 3), -y) / 17 * radius
+        }
     }
 
     static func star(_ radius: Float, inner: Float = 0.66) -> [SIMD2<Float>] {
