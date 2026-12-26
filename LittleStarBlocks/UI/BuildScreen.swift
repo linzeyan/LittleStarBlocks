@@ -100,13 +100,17 @@ struct BuildScreen: View {
             let items = model.items
             let isWide = items.count > 4
             let cell = isWide ? CGSize(width: Self.cell, height: Self.cell) : CGSize(width: 128, height: 116)
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.fixed(cell.width), spacing: 8), count: isWide ? 2 : 1), spacing: 8
-            ) {
-                ForEach(items) {
-                    TrayCell(
-                        item: $0, size: cell, isPicked: model.picked == $0.id, isHopping: model.hopping == $0.id,
-                        model: model)
+            VStack(spacing: 8) {
+                if model.figure == nil { pages }
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.fixed(cell.width), spacing: 8), count: isWide ? 2 : 1),
+                    spacing: 8
+                ) {
+                    ForEach(items) {
+                        TrayCell(
+                            item: $0, size: cell, isPicked: model.picked == $0.id, isHopping: model.hopping == $0.id,
+                            model: model)
+                    }
                 }
             }
             .padding(8)
@@ -115,6 +119,34 @@ struct BuildScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.figure == nil { keep } }
         }
+    }
+
+    private var pages: some View {
+        HStack(spacing: 8) {
+            page(0, symbol: "cube.fill", side: 30, name: "積木")
+            page(1, symbol: "face.smiling.fill", side: 38, name: "造型")
+        }
+    }
+
+    private func page(_ index: Int, symbol: String, side: CGFloat, name: String) -> some View {
+        let isOpen = model.page == index
+        return Button {
+            model.page = index
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: side, weight: .bold))
+                .foregroundColor(isOpen ? .ink : .ivory)
+                .frame(width: Self.cell, height: Self.swatch)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.ivory.opacity(isOpen ? 1 : 0.08))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isOpen)
+        .accessibilityLabel(Text(name))
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityIdentifier("page-\(index)")
     }
 
     private var keep: some View {
@@ -316,6 +348,14 @@ extension BrickKind {
         case .snout: return "鼻子"
         case .wheels: return "輪子"
         case .window: return "窗戶"
+        case .b11: return "小方塊"
+        case .b14: return "長條積木"
+        case .b44: return "大積木"
+        case .arch: return "拱門"
+        case .round: return "圓積木"
+        case .cone: return "尖帽子"
+        case .flower: return "花"
+        case .star: return "星星"
         }
     }
 }

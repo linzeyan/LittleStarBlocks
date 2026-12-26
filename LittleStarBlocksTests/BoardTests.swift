@@ -21,6 +21,19 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(Board.landing(.b12, turn: 0, x: 0, z: 0, on: board.topBricks), 1)
     }
 
+    func testNothingRestsOnlyOnAWheel() {
+        for turn in 0..<4 {
+            let board = board([(.wheels, 0, 0, 0, turn)])
+            let wheels = board.bricks[0]
+            let long = wheels.width > wheels.depth
+            func landing(_ along: Int) -> Int? {
+                Board.landing(
+                    .b12, turn: long ? 1 : 0, x: long ? along : 0, z: long ? 0 : along, on: board.topBricks)
+            }
+            XCTAssertEqual((0..<4).map(landing), [nil, 1, 1, nil], "turn \(turn)")
+        }
+    }
+
     func testTheStudsOfASlopeTurnWithIt() {
         let studs = (0..<4).map { turn -> Set<Cell> in
             let slope = Brick(id: 1, kind: .slope, color: .red, x: 0, z: 0, level: 0, turn: turn)

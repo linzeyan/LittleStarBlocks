@@ -31,10 +31,13 @@ struct Player {
             .allElementsBoundByIndex
     }
 
+    func slot(for piece: String) -> XCUIElement { element(piece.replacingOccurrences(of: "tray-", with: "slot-")) }
+
     func dragNextPieceToItsStar() {
-        let piece = pieces[0].identifier
-        let slot = element(piece.replacingOccurrences(of: "tray-", with: "slot-")).frame
-        drag(piece, to: CGPoint(x: slot.midX, y: slot.midY + 58))
+        var piece = pieces[0].identifier
+        if !slot(for: piece).waitForExistence(timeout: 1) { piece = pieces[0].identifier }
+        let star = slot(for: piece).frame
+        drag(piece, to: CGPoint(x: star.midX, y: star.midY + 58))
     }
 }
 

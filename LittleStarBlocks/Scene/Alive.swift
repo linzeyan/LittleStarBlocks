@@ -26,6 +26,7 @@ final class Alive {
             wheels += node.childNodes.filter { $0.name == "wheel" }
         }
         stage.bricks.addChildNode(root)
+        stage.levels = figure.levels + 1
     }
 
     func remove() { root.removeFromParentNode() }

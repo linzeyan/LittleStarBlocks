@@ -108,7 +108,7 @@ final class BuildModelTests: XCTestCase {
     func testABrickDraggedOntoTheMoonStaysAndCanBeUndone() throws {
         let model = try open(nil)
         let goal = Brick(id: 0, kind: .b24, color: .red, x: -2, z: -1, level: 0, turn: 0)
-        drag(try XCTUnwrap(model.items.first { $0.kind == .b24 }), to: screen(goal, model), model)
+        drag(model.item(.b24), to: screen(goal, model), model)
         XCTAssertEqual(model.board.bricks.map { [$0.x, $0.z, $0.level] }, [[-2, -1, 0]])
         model.undo()
         XCTAssertTrue(model.board.bricks.isEmpty)
@@ -117,7 +117,7 @@ final class BuildModelTests: XCTestCase {
 
     func testDraggingABrickOffTheMoonRemovesItAndUndoBringsItBack() throws {
         let model = try open(nil)
-        model.putAnywhere(model.items[1])
+        model.putAnywhere(model.item(.b22))
         let brick = try XCTUnwrap(model.board.bricks.first)
         grab(brick, to: tray, model)
         XCTAssertTrue(model.board.bricks.isEmpty)
@@ -128,7 +128,7 @@ final class BuildModelTests: XCTestCase {
 
     func testAnInterruptedDragLeavesTheBrickWhereItWas() throws {
         let model = try open(nil)
-        model.putAnywhere(model.items[1])
+        model.putAnywhere(model.item(.b22))
         let board = model.board
         let finger = Finger()
         let id = ObjectIdentifier(finger)
@@ -263,7 +263,7 @@ final class BuildModelTests: XCTestCase {
         let model = try open(nil)
         pinch(model, by: 2, at: CGPoint(x: 460, y: 380))
         let goal = Brick(id: 0, kind: .b24, color: .red, x: -2, z: -1, level: 0, turn: 0)
-        drag(model.items[2], to: screen(goal, model), model)
+        drag(model.item(.b24), to: screen(goal, model), model)
         XCTAssertEqual(model.board.bricks.map { [$0.x, $0.z] }, [[-2, -1]])
     }
 
@@ -283,7 +283,7 @@ final class BuildModelTests: XCTestCase {
 
     func testPinchingOverABuildDoesNotPickABrickUp() throws {
         let model = try open(nil)
-        model.putAnywhere(model.items[1])
+        model.putAnywhere(model.item(.b22))
         let board = model.board
         let finger = Finger()
         let id = ObjectIdentifier(finger)
@@ -407,7 +407,11 @@ final class BuildModelTests: XCTestCase {
         store.saveOwn([own])
         XCTAssertEqual(store.loadOwn(), [own])
         XCTAssertEqual(
-            BrickKind.allCases.map(\.rawValue), ["b12", "b22", "b24", "slope", "eye", "snout", "wheels", "window"],
+            BrickKind.allCases.map(\.rawValue),
+            [
+                "b12", "b22", "b24", "slope", "eye", "snout", "wheels", "window", "b11", "b14", "b44", "arch", "round",
+                "cone", "flower", "star",
+            ],
             "kept builds store the position in this list: only add to its end")
         XCTAssertEqual(
             BrickColor.allCases.map(\.rawValue),

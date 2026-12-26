@@ -14,22 +14,44 @@ enum BrickKind: String, CaseIterable, Codable {
     case snout
     case wheels
     case window
+    case b11
+    case b14
+    case b44
+    case arch
+    case round
+    case cone
+    case flower
+    case star
+
+    static let pages: [[BrickKind]] = [
+        [.b22, .b24, .b12, .b14, .b11, .b44, .slope, .arch],
+        [.eye, .snout, .wheels, .window, .round, .cone, .flower, .star],
+    ]
 
     var width: Int {
         switch self {
-        case .b24, .wheels: return 4
+        case .b11, .flower: return 1
+        case .b14, .b24, .b44, .arch, .wheels: return 4
         default: return 2
         }
     }
 
     var depth: Int {
         switch self {
-        case .b12, .window: return 1
+        case .b11, .b12, .b14, .window, .flower, .star: return 1
+        case .b44: return 4
         default: return 2
         }
     }
 
-    func hasStud(column: Int, row: Int) -> Bool { self != .slope || row == 0 }
+    func hasStud(column: Int, row: Int) -> Bool {
+        switch self {
+        case .slope: return row == 0
+        case .wheels: return column == 1 || column == 2
+        case .cone, .flower, .star: return false
+        default: return true
+        }
+    }
 }
 
 enum BrickColor: String, CaseIterable, Codable {

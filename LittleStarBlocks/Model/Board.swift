@@ -2,7 +2,7 @@ import Foundation
 
 struct Board: Codable, Equatable {
     static let radius = 8
-    static let maxLevels = 14
+    static let maxLevels = 256
 
     private(set) var bricks: [Brick] = []
     private var lastID = 0

@@ -7,6 +7,8 @@ struct Mesh {
         case dark
         case light
         case glass
+        case leaf
+        case gold
     }
 
     private var positions: [SIMD3<Float>] = []
@@ -38,7 +40,10 @@ struct Mesh {
         func normal(_ index: Int) -> SIMD3<Float> { SIMD3(0, outward[index].y, outward[index].x) }
         let starts = (0..<count).map { profile[$0] + directions[$0] * bevel }
         let ends = (0..<count).map { profile[($0 + 1) % count] - directions[$0] * bevel }
-        let caps = (0..<count).map { profile[$0] + (directions[$0] - directions[($0 + count - 1) % count]) * bevel }
+        let caps = (0..<count).map { index -> SIMD2<Float> in
+            let before = outward[(index + count - 1) % count]
+            return profile[index] - (before + outward[index]) / (1 + dot(before, outward[index])) * bevel
+        }
         func solid(_ corners: [(SIMD3<Float>, SIMD3<Float>)]) { face(corners.reversed()) }
         let near = to - bevel
         let far = from + bevel
@@ -67,8 +72,56 @@ struct Mesh {
             solid([(at(ends[previous], near), m), (at(starts[index], near), n), (at(caps[index], to), right)])
             solid([(at(starts[index], far), n), (at(ends[previous], far), m), (at(caps[index], from), -right)])
         }
-        solid((0..<count).map { (at(caps[$0], to), SIMD3(1, 0, 0)) })
-        solid((0..<count).reversed().map { (at(caps[$0], from), SIMD3(-1, 0, 0)) })
+        for corners in Self.triangles(caps) {
+            solid(corners.map { (at(caps[$0], to), SIMD3(1, 0, 0)) })
+            solid(corners.reversed().map { (at(caps[$0], from), SIMD3(-1, 0, 0)) })
+        }
+    }
+
+    private static func triangles(_ outline: [SIMD2<Float>]) -> [[Int]] {
+        func side(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) -> Float {
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        }
+        var rest = Array(outline.indices)
+        var found: [[Int]] = []
+        while rest.count > 3 {
+            let ear = rest.indices.first { index in
+                let corners = [
+                    rest[(index + rest.count - 1) % rest.count], rest[index], rest[(index + 1) % rest.count],
+                ]
+                let (a, b, c) = (outline[corners[0]], outline[corners[1]], outline[corners[2]])
+                guard side(a, b, c) > 1e-6 else { return false }
+                return !rest.contains { point in
+                    let p = outline[point]
+                    return !corners.contains(point) && side(a, b, p) >= 0 && side(b, c, p) >= 0 && side(c, a, p) >= 0
+                }
+            }
+            guard let ear else { break }
+            found.append([rest[(ear + rest.count - 1) % rest.count], rest[ear], rest[(ear + 1) % rest.count]])
+            rest.remove(at: ear)
+        }
+        return found + [rest]
+    }
+
+    mutating func lathe(_ profile: [SIMD2<Float>], sides: Int) {
+        for index in 0..<(profile.count - 1) {
+            let (low, high) = (profile[index], profile[index + 1])
+            let slant = normalize(SIMD2(high.y - low.y, low.x - high.x))
+            let rings = [low, high].map { point in
+                (0..<sides).map { step -> UInt16 in
+                    let angle = Float(step) / Float(sides) * 2 * .pi
+                    return vertex(
+                        SIMD3(cos(angle) * point.x, point.y, sin(angle) * point.x),
+                        SIMD3(cos(angle) * slant.x, slant.y, sin(angle) * slant.x))
+                }
+            }
+            for step in 0..<sides {
+                let next = (step + 1) % sides
+                indices[paint.rawValue] += [
+                    rings[0][step], rings[1][step], rings[1][next], rings[0][step], rings[1][next], rings[0][next],
+                ]
+            }
+        }
     }
 
     mutating func box(_ size: SIMD3<Float>, bevel: Float) {
@@ -133,13 +186,17 @@ struct Mesh {
         }
     }
 
-    static func star(_ radius: Float) -> [SIMD2<Float>] {
+    static func petals(_ radius: Float) -> [SIMD2<Float>] {
+        circle(1, sides: 60).map { $0 * radius * (0.8 + 0.2 * cos(5 * atan2($0.x, -$0.y))) }
+    }
+
+    static func star(_ radius: Float, inner: Float = 0.66) -> [SIMD2<Float>] {
         (0..<5).flatMap { tip -> [SIMD2<Float>] in
             let angle = Float(tip) / 5 * 2 * .pi - .pi / 2
             func point(_ offset: Float, _ reach: Float) -> SIMD2<Float> {
                 SIMD2(cos(angle + offset), sin(angle + offset)) * reach * radius
             }
-            return [point(-0.17, 0.9), point(0, 0.97), point(0.17, 0.9), point(0.2 * .pi, 0.66)]
+            return [point(-0.17, 0.9), point(0, 0.97), point(0.17, 0.9), point(0.2 * .pi, inner)]
         }
     }
 

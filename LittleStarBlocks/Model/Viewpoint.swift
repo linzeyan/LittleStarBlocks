@@ -38,6 +38,12 @@ struct Viewpoint: Equatable {
         return eye + ray * (depth / dot(ray, -back))
     }
 
+    func rise(bringing place: SIMD3<Float>, to y: CGFloat) -> Float {
+        let slope = Float(center.y - y) / focal
+        let offset = place - eye
+        return (dot(offset, up) + slope * dot(offset, back)) / (up.y + slope * back.y)
+    }
+
     func mixed(with other: Viewpoint, _ amount: Float) -> Viewpoint {
         var view = other
         view.yaw = yaw + (other.yaw - yaw) * amount
@@ -53,8 +59,8 @@ struct Viewpoint: Equatable {
         center = CGPoint(x: rect.midX, y: rect.midY)
         target = .zero
         var low: Float = 2
-        var high: Float = 160
-        for _ in 0..<24 {
+        var high: Float = 2000
+        for _ in 0..<28 {
             distance = (low + high) / 2
             let shown = points.map(project)
             let xs = shown.map(\.x)

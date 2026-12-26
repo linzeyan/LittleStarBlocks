@@ -31,6 +31,28 @@
             if UserDefaults.standard.bool(forKey: "fresh") {
                 store.erase()
             }
+            if let piles = UserDefaults.standard.string(forKey: "piles") {
+                store.save(Store.Saved(board: board(piles)))
+            }
+        }
+
+        static func board(_ piles: String) -> Board {
+            var board = Board()
+            for (index, pile) in piles.split(separator: ",").enumerated() {
+                let words = pile.split(separator: ":").map(String.init)
+                let kinds = words[0].split(separator: "+").compactMap { BrickKind(rawValue: String($0)) }
+                let numbers = words.dropFirst().compactMap(Int.init)
+                for level in 0..<numbers[2] {
+                    let kind = kinds[level % kinds.count]
+                    let color = BrickColor.allCases[(index + level) % BrickColor.allCases.count]
+                    guard
+                        let place = Board.landing(
+                            kind, turn: numbers[3], x: numbers[0], z: numbers[1], on: board.topBricks)
+                    else { break }
+                    board.add(kind, color, x: numbers[0], z: numbers[1], level: place, turn: numbers[3])
+                }
+            }
+            return board
         }
 
         static func run(_ app: AppModel) {
@@ -40,8 +62,9 @@
             case "free":
                 app.openFree()
                 if let build = app.build {
+                    if defaults.integer(forKey: "page") > 0 { build.page = defaults.integer(forKey: "page") }
                     for index in 0..<defaults.integer(forKey: "steps") {
-                        build.putAnywhere(build.items[index % build.items.count])
+                        build.putAnywhere(build.item(BrickKind.allCases[index % BrickKind.allCases.count]))
                     }
                 }
             case "figure":
@@ -50,6 +73,15 @@
                     if let slot = app.build?.openSlots.first { app.build?.fill(slot) }
                 }
             default: break
+            }
+            let zoom = defaults.double(forKey: "zoom")
+            if zoom > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    let middle = CGPoint(x: 470, y: 380)
+                    guard let build = app.build, build.pinchBegan(at: middle) else { return }
+                    build.pinched(by: zoom, at: middle)
+                    build.pinchEnded()
+                }
             }
             if let group = defaults.string(forKey: "stress") {
                 stress = Stress(app)
@@ -96,7 +128,7 @@
             }
             let size = CGSize(width: 84, height: 64)
             for color in [BrickColor.red, .blue] {
-                time("8 tray pictures, \(color)") {
+                time("all tray pictures, \(color)") {
                     for kind in BrickKind.allCases { _ = Pictures.brick(kind, color, turn: 0, size: size) }
                 }
             }
@@ -105,7 +137,7 @@
             guard let build = app.build else { return }
             build.layout(size: CGSize(width: 1024, height: 768), area: CGRect(x: 164, y: 14, width: 610, height: 740))
             time("put 40 bricks") {
-                for index in 0..<40 { build.putAnywhere(build.items[index % 8]) }
+                for index in 0..<40 { build.putAnywhere(build.item(BrickKind.allCases[index % 8])) }
             }
             let brick = Brick(id: 0, kind: .b24, color: .red, x: 0, z: 0, level: 0, turn: 0)
             for round in 1...3 {

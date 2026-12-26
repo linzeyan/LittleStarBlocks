@@ -37,7 +37,7 @@ final class BuildModel: ObservableObject {
         case tray(Item, CGPoint)
         case surface(CGPoint, Brick?)
         case holding
-        case turning(CGFloat, Float)
+        case turning(CGPoint, Float, Float, [SIMD3<Float>])
     }
 
     let figure: Figure?
@@ -54,13 +54,20 @@ final class BuildModel: ObservableObject {
     @Published private(set) var keepsake: Keepsake?
     @Published private(set) var turns: [BrickKind: Int] = [:]
     @Published var color = BrickColor.red { didSet { app.sound.play(.tick) } }
+    @Published var page = 0 {
+        didSet {
+            picked = nil
+            app.sound.play(.tick)
+        }
+    }
     let heldView = UIImageView()
     var trayFrames: [String: CGRect] = [:]
     private var touch: (id: ObjectIdentifier, state: Touch)?
     private var touchBegan = 0.0
     private var zoom: Float = 1
     private var offset = CGPoint.zero
-    private var pinch: (fit: Viewpoint, half: CGSize, zoom: Float, center: CGPoint, middle: CGPoint)?
+    private var rise: Float = 0
+    private var pinch: (base: Base, tops: [SIMD3<Float>], half: CGSize, zoom: Float, center: CGPoint, middle: CGPoint)?
     private var held: Held?
     private var before: Board?
     private var tops: [Cell: Brick] = [:]
@@ -80,6 +87,8 @@ final class BuildModel: ObservableObject {
     static let smallest: Float = 0.6
     static let largest: Float = 2.5
     static let nearest: Float = 14
+    static let room = 10
+    static let headroom = 3
 
     init(figure: Figure?, app: AppModel) {
         self.figure = figure
@@ -116,7 +125,7 @@ final class BuildModel: ObservableObject {
 
     var items: [Item] {
         guard figure != nil else {
-            return BrickKind.allCases.map { Item(id: $0.rawValue, kind: $0, color: color, turn: turns[$0] ?? 0) }
+            return BrickKind.pages[page].map(item)
         }
         var items: [Item] = []
         for brick in openSlots {
@@ -128,6 +137,10 @@ final class BuildModel: ObservableObject {
             }
         }
         return items
+    }
+
+    func item(_ kind: BrickKind) -> Item {
+        Item(id: kind.rawValue, kind: kind, color: color, turn: turns[kind] ?? 0)
     }
 
     private static func id(_ brick: Brick) -> String { "\(brick.kind.rawValue)-\(brick.color.rawValue)" }
@@ -162,38 +175,92 @@ final class BuildModel: ObservableObject {
         var view = stage.viewpoint
         view.size = size
         stage.stopGliding()
-        stage.viewpoint = framed(view)
+        stage.viewpoint = view
+        settle()
+        stage.viewpoint = framed()
     }
 
-    private func framed(_ start: Viewpoint) -> Viewpoint {
-        var view = fitted(start)
-        view.distance /= zoom
-        view.center.x += offset.x
-        view.center.y += offset.y
-        return view
+    private struct Base {
+        var near: Viewpoint
+        var whole: Viewpoint
+        var wholeZoom: Float { min(1, near.distance / whole.distance) }
+
+        func view(zoom: Float, offset: CGPoint, rise: Float) -> Viewpoint {
+            var view = near
+            let far = wholeZoom < 1 ? CGFloat(min(1, max(0, (1 / zoom - 1) / (1 / wholeZoom - 1)))) : 0
+            view.distance = near.distance / zoom
+            view.center.x += offset.x + (whole.center.x - near.center.x) * far
+            view.center.y += offset.y + (whole.center.y - near.center.y) * far
+            view.target.y = rise
+            return view
+        }
     }
 
-    private var outline: [SIMD3<Float>] {
+    private func outline(levels: Int) -> [SIMD3<Float>] {
         guard let figure else {
-            let levels = Float(max(4, board.levels + 1))
             return Stage.ring(radius: 8.5, y: 0) + Stage.ring(radius: 8.5, y: -0.9)
-                + Stage.ring(radius: 3.4, y: levels * Brick.height)
+                + Stage.ring(radius: 3.4, y: Float(max(4, levels)) * Brick.height)
         }
         return Stage.ring(radius: figure.radius + 0.6, y: 0)
-            + Stage.ring(radius: 2.4, y: Float(figure.levels) * Brick.height + 0.4)
-            + (0..<figure.levels).flatMap { Stage.ring(radius: figure.radius(at: $0), y: Float($0 + 1) * Brick.height) }
+            + Stage.ring(radius: 2.4, y: Float(levels) * Brick.height + 0.4)
+            + figureRings.prefix(levels).joined()
     }
 
-    private func fitted(_ start: Viewpoint) -> Viewpoint {
-        var view = start
-        view.fit(outline, in: area)
+    private lazy var figureRings: [[SIMD3<Float>]] = (0..<(figure?.levels ?? 0)).map {
+        Stage.ring(radius: figure?.radius(at: $0) ?? 0, y: Float($0 + 1) * Brick.height)
+    }
+
+    private lazy var figureGoals: [SIMD3<Float>] = (figure?.pieces ?? []).map { goal(above: $0.brick) }
+
+    private func fitted(_ points: [SIMD3<Float>]) -> Viewpoint {
+        var view = stage.viewpoint
+        view.fit(points, in: area)
         if figure != nil { view.distance = max(view.distance, view.focal / Self.widestStud) }
         return view
     }
 
-    private func reframe() {
-        let view = framed(stage.viewpoint)
-        if abs(view.distance - stage.viewpoint.distance) > 0.2 { stage.glide(to: view) }
+    private var base: Base {
+        let levels = figure?.levels ?? board.levels + Self.headroom
+        let near = fitted(outline(levels: min(Self.room, levels)))
+        guard levels > Self.room else { return Base(near: near, whole: near) }
+        return Base(near: near, whole: fitted(outline(levels: levels) + goals))
+    }
+
+    private var goals: [SIMD3<Float>] {
+        guard figure == nil else { return figureGoals }
+        return Array(Set(board.topBricks.values.map(goal)))
+    }
+
+    private func goal(above brick: Brick) -> SIMD3<Float> {
+        let level = min(brick.level + Self.headroom, figure?.levels ?? .max)
+        return SIMD3(brick.center.x, Float(level) * Brick.height, brick.center.z)
+    }
+
+    private func highest(_ goals: [SIMD3<Float>], from view: Viewpoint) -> Float {
+        var view = view
+        view.target.y = 0
+        return max(0, goals.map { view.rise(bringing: $0, to: area.minY) }.max() ?? 0)
+    }
+
+    private func framed(following: Bool = false) -> Viewpoint {
+        let base = base
+        if following { follow(from: base) }
+        let view = base.view(zoom: zoom, offset: offset, rise: 0)
+        rise = min(rise, highest(goals, from: view))
+        return base.view(zoom: zoom, offset: offset, rise: rise)
+    }
+
+    private func follow(from base: Base) {
+        guard let brick = figure == nil ? board.bricks.last : openSlots.first else { return }
+        let view = base.view(zoom: zoom, offset: offset, rise: rise)
+        let up = view.rise(bringing: goal(above: brick), to: area.minY)
+        let down = view.rise(bringing: brick.center, to: area.maxY - Self.lift * 1.5)
+        rise = max(0, up > 0 ? rise + up : min(rise, rise + down))
+    }
+
+    private func reframe(following: Bool = false) {
+        let view = framed(following: following)
+        if view != stage.viewpoint { stage.glide(to: view) }
     }
 
     func pinchBegan(at middle: CGPoint) -> Bool {
@@ -204,45 +271,52 @@ final class BuildModel: ObservableObject {
         noteTouch()
         touch = nil
         stage.stopGliding()
-        let fit = fitted(stage.viewpoint)
-        let shown = outline.map(fit.project)
+        let base = base
+        let levels = min(Self.room, figure?.levels ?? board.levels + Self.headroom)
+        let shown = outline(levels: levels).map(base.near.project)
         let half = CGSize(
             width: shown.map { abs($0.x - area.midX) }.max() ?? 0,
             height: shown.map { abs($0.y - area.midY) }.max() ?? 0)
-        pinch = (fit, half, fit.distance / stage.viewpoint.distance, stage.viewpoint.center, middle)
+        pinch = (base, goals, half, base.near.distance / stage.viewpoint.distance, stage.viewpoint.center, middle)
         return true
     }
 
     func pinched(by scale: CGFloat, at middle: CGPoint) {
         guard let pinch else { return }
         lastTouch = CACurrentMediaTime()
-        let largest = max(1, min(Self.largest, pinch.fit.distance / Self.nearest))
-        zoom = min(largest, max(Self.smallest, pinch.zoom * Float(scale)))
+        let largest = max(1, min(Self.largest, pinch.base.near.distance / Self.nearest))
+        zoom = min(largest, max(min(Self.smallest, pinch.base.wholeZoom), pinch.zoom * Float(scale)))
         let growth = CGFloat(zoom / pinch.zoom)
         let reach = CGFloat(max(0, zoom - 1))
         func held(_ value: CGFloat, _ length: CGFloat) -> CGFloat { min(length * reach, max(-length * reach, value)) }
-        offset.x = held(middle.x - (pinch.middle.x - pinch.center.x) * growth - pinch.fit.center.x, pinch.half.width)
-        offset.y = held(middle.y - (pinch.middle.y - pinch.center.y) * growth - pinch.fit.center.y, pinch.half.height)
-        var view = stage.viewpoint
-        view.distance = pinch.fit.distance / zoom
-        view.center = CGPoint(x: pinch.fit.center.x + offset.x, y: pinch.fit.center.y + offset.y)
-        stage.viewpoint = view
+        let rest = pinch.base.near.center
+        offset.x = held(middle.x - (pinch.middle.x - pinch.center.x) * growth - rest.x, pinch.half.width)
+        offset.y = held(middle.y - (pinch.middle.y - pinch.center.y) * growth - rest.y, pinch.half.height)
+        let view = pinch.base.view(zoom: zoom, offset: offset, rise: 0)
+        rise = min(rise, highest(pinch.tops, from: view))
+        stage.viewpoint = pinch.base.view(zoom: zoom, offset: offset, rise: rise)
     }
 
     func pinchEnded() { pinch = nil }
 
-    private func showEverything() {
-        guard zoom != 1 || offset != .zero else { return }
-        pinch = nil
-        zoom = 1
+    private func settle() {
+        let base = base
+        zoom = isFinished ? base.wholeZoom : 1
         offset = .zero
-        stage.glide(to: framed(stage.viewpoint))
+        if isFinished { rise = 0 } else { follow(from: base) }
+    }
+
+    private func showEverything() {
+        pinch = nil
+        settle()
+        reframe()
     }
 
     private func showOpenSlots() {
         guard figure != nil else { return }
-        let isLost = openSlots.allSatisfy { !area.contains(stage.viewpoint.project($0.center)) }
-        if isLost { showEverything() }
+        let view = framed(following: true)
+        let isLost = openSlots.allSatisfy { !area.contains(view.project($0.center)) }
+        if isLost { showEverything() } else if view != stage.viewpoint { stage.glide(to: view) }
     }
 
     private func reach(_ points: CGFloat) -> CGFloat { points * CGFloat(max(1, zoom)) }
@@ -287,13 +361,14 @@ final class BuildModel: ObservableObject {
         switch touch.state {
         case .tray(let item, let start):
             guard point.distance(to: start) > Fingers.slop else { return }
-            picked = item.id
+            picked = figure == nil ? nil : item.id
             pickUp(Held(kind: item.kind, color: item.color, turn: item.turn, trayID: item.id), at: point)
             self.touch?.state = .holding
         case .surface(let start, let brick):
             guard point.distance(to: start) > Fingers.slop else { return }
             if let brick, !board.isCovered(brick) {
                 before = board
+                picked = nil
                 board.remove(id: brick.id)
                 stage.remove(id: brick.id)
                 app.sound.play(.lift)
@@ -301,12 +376,17 @@ final class BuildModel: ObservableObject {
                 self.touch?.state = .holding
             } else {
                 stage.stopGliding()
-                self.touch?.state = .turning(point.x, stage.viewpoint.yaw)
+                self.touch?.state = .turning(point, stage.viewpoint.yaw, rise, goals)
             }
         case .holding:
             carry(to: point)
-        case .turning(let start, let yaw):
-            stage.viewpoint.yaw = yaw - Float((point.x - start) / 150)
+        case .turning(let start, let yaw, let height, let goals):
+            var view = stage.viewpoint
+            view.yaw = yaw - Float((point.x - start.x) / 150)
+            rise = height + Float(point.y - start.y) * view.distance / view.focal / view.up.y
+            rise = min(max(0, rise), highest(goals, from: view))
+            view.target.y = rise
+            stage.viewpoint = view
         }
     }
 
@@ -365,6 +445,12 @@ final class BuildModel: ObservableObject {
             if let slot { fill(slot) }
             return
         }
+        let choice = items.first { $0.id == picked }
+        if let choice, let hit = Aim.hit(point, from: stage.viewpoint, in: board.bricks) {
+            let spot = Aim.onTop(of: hit.brick, choice.kind, turn: choice.turn, at: hit.place, on: board.topBricks)
+            if let spot { return put(choice.kind, choice.color, at: spot, undo: board) }
+            return stage.wobble(id: hit.brick.id)
+        }
         if let brick {
             guard !board.isCovered(brick), let turned = board.turned(brick) else { return stage.wobble(id: brick.id) }
             remember(board)
@@ -375,11 +461,10 @@ final class BuildModel: ObservableObject {
             save()
             return
         }
-        guard let picked, let item = items.first(where: { $0.id == picked }) else { return }
+        guard let choice else { return }
         let spot = Aim.best(
-            item.kind, turn: item.turn, at: point, from: stage.viewpoint, on: board.topBricks,
-            reach: reach(60))
-        if let spot { put(item.kind, item.color, at: spot, undo: board) }
+            choice.kind, turn: choice.turn, at: point, from: stage.viewpoint, on: board.topBricks, reach: reach(60))
+        if let spot { put(choice.kind, choice.color, at: spot, undo: board) } else { picked = nil }
     }
 
     // MARK: Holding a brick
@@ -480,7 +565,7 @@ final class BuildModel: ObservableObject {
         app.sound.playNextNote()
         placedHere += 1
         save()
-        reframe()
+        reframe(following: true)
     }
 
     func putAnywhere(_ item: Item) {
@@ -539,11 +624,12 @@ final class BuildModel: ObservableObject {
     func undo() {
         guard touch == nil, let last = undos.popLast() else { return }
         noteTouch()
+        let wasEmpty = board.bricks.isEmpty
         board = last
         stage.show(board)
         app.sound.play(.back)
         save()
-        reframe()
+        reframe(following: wasEmpty)
     }
 
     func clear() {
@@ -604,6 +690,7 @@ final class BuildModel: ObservableObject {
         app.update { $0.placed[figure.id] = [] }
         app.sound.play(.back)
         refreshGhosts()
+        showEverything()
     }
 
     // MARK: Hints

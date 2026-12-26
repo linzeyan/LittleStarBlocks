@@ -26,6 +26,7 @@
                 case "idle": await idle()
                 case "work": await work()
                 case "place": await place()
+                case "tower": await tower()
                 default: await grow()
                 }
                 Probe.write((lines + ["DONE"]).joined(separator: "\n"), to: "stress.txt")
@@ -71,7 +72,7 @@
                 build.moved(id: id, to: CGPoint(x: 470 + 250 * sin(Double(step) / 30), y: 30))
             }
             build.ended(id: id, at: .zero)
-            build.trayBegan(build.items[2], id: id, at: CGPoint(x: 900, y: 300))
+            build.trayBegan(build.item(.b24), id: id, at: CGPoint(x: 900, y: 300))
             await drive("drag a brick over 300 bricks", 5) { [id] step in
                 build.moved(
                     id: id, to: CGPoint(x: 470 + 230 * sin(Double(step) / 40), y: 430 + 200 * cos(Double(step) / 23)))
@@ -108,7 +109,7 @@
                 while build.board.bricks.count < goal {
                     let before = build.board.bricks.count
                     times.append(
-                        clock { build.putAnywhere(build.items[build.board.bricks.count * 5 % build.items.count]) })
+                        clock { build.putAnywhere(build.item(BrickKind.allCases[build.board.bricks.count * 5 % 8])) })
                     if build.board.bricks.count == before { break }
                     if times.count % 10 == 0 { await pause(0.02) }
                 }
@@ -140,6 +141,56 @@
                 await pause(0.3)
             }
             log("clear and undo 300 bricks", times)
+        }
+
+        private func tower() async {
+            func turn(_ name: String) async {
+                guard let build = app.build else { return }
+                build.surfaceBegan(id: id, at: CGPoint(x: 200, y: 100))
+                await drive(name, 4) { [id] step in
+                    build.moved(id: id, to: CGPoint(x: 330 + 130 * sin(Double(step) / 30), y: 100))
+                }
+                build.ended(id: id, at: .zero)
+            }
+            app.openFree()
+            await pause(0.6)
+            guard let build = app.build else { return }
+            for goal in [20, 60, 120] {
+                var times: [Double] = []
+                while build.board.levels < goal {
+                    let level = build.board.levels
+                    let spot = Spot(x: -1, z: -1, level: level, turn: 0)
+                    let place = build.stage.viewpoint.project(Aim.center(.b22, spot))
+                    let point = CGPoint(x: place.x, y: place.y + BuildModel.lift)
+                    times.append(
+                        clock {
+                            build.trayBegan(build.item(.b22), id: id, at: CGPoint(x: 900, y: 300))
+                            build.moved(id: id, to: CGPoint(x: 800, y: 300))
+                            build.moved(id: id, to: point)
+                            build.ended(id: id, at: point)
+                        })
+                    await pause(0.03)
+                    if build.board.levels == level { break }
+                }
+                log("drag a brick onto the tower, up to \(build.board.levels) levels", times)
+            }
+            await turn("turn a tower of \(build.board.levels) levels")
+            _ = build.pinchBegan(at: CGPoint(x: 470, y: 380))
+            await drive("pinch the tower out and in", 4) { step in
+                build.pinched(by: 0.55 + 0.45 * cos(Double(step) / 30), at: CGPoint(x: 470, y: 380))
+            }
+            build.pinchEnded()
+            for size in [300, 600, 1000] {
+                open(bricks: size)
+                await pause(1)
+                await turn("turn the moon, \(size) bricks, \(app.build?.board.levels ?? 0) levels")
+                await watch("free, \(size) bricks, untouched", 3)
+                guard let build = app.build else { return }
+                log(
+                    "put a brick on \(size)",
+                    (0..<12).map { index in clock { build.putAnywhere(build.item(BrickKind.allCases[index])) } })
+                log("save \(size) bricks", (0..<3).map { _ in clock { app.saveNow() } })
+            }
         }
 
         private func grow() async {

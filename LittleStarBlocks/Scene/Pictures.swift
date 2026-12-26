@@ -46,22 +46,24 @@ enum Pictures {
         view.yaw = 0.5
         view.pitch = 0.55
         view.size = size
-        let isTurned = !turn.isMultiple(of: 2)
-        let reach: Float = kind == .wheels ? 2.6 : kind.width > 2 ? 2.05 : 1.3
-        let half = isTurned ? SIMD3(1.1, 0, reach) : SIMD3(reach, 0, 1.1)
+        let isSmall = kind.width == 1 || kind == .star
+        let least = isSmall ? SIMD2<Float>(0.8, 0.6) : SIMD2(1.3, 1.1)
+        let half = SIMD3(
+            max(least.x, Float(brick.width) / 2 + 0.05), 0, max(least.y, Float(brick.depth) / 2 + 0.05))
         view.fit(corners(half, height: 1.45), in: CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3))
         return render(brick, view)
     }
 
     static func warmUp(_ figures: [Figure]) {
-        for kind in BrickKind.allCases { _ = brick(kind, .red, turn: 0, size: CGSize(width: 84, height: 64)) }
+        for kind in BrickKind.pages[0] { _ = brick(kind, .red, turn: 0, size: CGSize(width: 84, height: 64)) }
         if let first = figures.first { _ = figure(first, side: 64) }
     }
 
     static func held(_ brick: Brick, like view: Viewpoint, at place: SIMD3<Float>) -> UIImage {
         var close = view
-        let growth = CGFloat(max(1, view.focal / view.depth(place) / 72))
-        close.size = CGSize(width: (400 * growth).rounded(), height: (340 * growth).rounded())
+        let stud = CGFloat(view.focal / view.depth(place))
+        let span = CGFloat(hypotf(Float(brick.width), Float(brick.depth))) + 1.4
+        close.size = CGSize(width: (span * stud).rounded(.up), height: ((span * 0.7 + 1.6) * stud).rounded(.up))
         close.center = CGPoint(x: close.size.width / 2, y: close.size.height / 2)
         close.target = SIMD3(0, Brick.height / 2, 0)
         close.distance = view.depth(place) * close.focal / view.focal

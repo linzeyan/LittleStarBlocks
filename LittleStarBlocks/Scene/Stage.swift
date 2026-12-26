@@ -10,10 +10,14 @@ final class Stage {
     private let lights = SCNNode()
     private let moon = SCNNode()
     private let key = SCNLight()
+    private let keyNode = SCNNode()
     private var glide: Glide?
     private(set) var nodes: [Int: SCNNode] = [:]
+    var glideTime = 0.45
 
     var viewpoint = Viewpoint() { didSet { if viewpoint != oldValue { aimCamera() } } }
+
+    var levels = 0 { didSet { if levels != oldValue { aimLight() } } }
 
     var castsShadows: Bool {
         get { key.castsShadow }
@@ -24,7 +28,7 @@ final class Stage {
         scene.background.contents = background
         camera.camera = SCNCamera()
         camera.camera?.zNear = 1
-        camera.camera?.zFar = 240
+        camera.camera?.zFar = 2400
         for node in [camera, bricks, ghosts.root, lights] { scene.rootNode.addChildNode(node) }
         addLights()
         if showsMoon {
@@ -45,15 +49,11 @@ final class Stage {
         key.shadowRadius = 2.5
         key.shadowColor = UIColor(hex: 0x141C4A).withAlphaComponent(0.42)
         key.shadowBias = 0.02
-        key.orthographicScale = 13
         key.zNear = 1
-        key.zFar = 80
         key.automaticallyAdjustsShadowProjection = false
-        let keyNode = SCNNode()
         keyNode.light = key
-        keyNode.position = SCNVector3(-16, 30, 14)
-        keyNode.look(at: SCNVector3Zero)
         lights.addChildNode(keyNode)
+        aimLight()
 
         let fill = SCNLight()
         fill.type = .directional
@@ -72,6 +72,18 @@ final class Stage {
         let ambientNode = SCNNode()
         ambientNode.light = ambient
         lights.addChildNode(ambientNode)
+    }
+
+    private func aimLight() {
+        let middle = Float(levels) * Brick.height / 2
+        let toLight = simd_normalize(SIMD3<Float>(-16, 30, 14))
+        let flat = (1 - toLight.y * toLight.y).squareRoot()
+        let radius = Float(Board.radius) + 1
+        let away = max(37, radius * flat + middle * toLight.y + 6)
+        key.orthographicScale = Double(max(13, radius * toLight.y + middle * flat + 2))
+        key.zFar = Double(max(80, away * 2))
+        keyNode.simdPosition = SIMD3(0, middle, 0) + toLight * away
+        keyNode.simdLook(at: SIMD3(0, middle, 0))
     }
 
     private static func moonNode() -> SCNNode {
@@ -111,10 +123,12 @@ final class Stage {
         let node = BrickNodes.node(brick)
         nodes[brick.id] = node
         bricks.addChildNode(node)
+        levels = max(levels, brick.level + 1)
         return node
     }
 
     func show(_ board: Board) {
+        levels = board.levels
         let ids = Set(board.bricks.map(\.id))
         for id in nodes.keys where !ids.contains(id) { remove(id: id) }
         for brick in board.bricks {
@@ -153,13 +167,13 @@ final class Stage {
             ]))
     }
 
-    func glide(to goal: Viewpoint, duration: Double = 0.45) {
+    func glide(to goal: Viewpoint) {
         glide?.stop()
-        guard duration > 0, !UIAccessibility.isReduceMotionEnabled else {
+        guard glideTime > 0, !UIAccessibility.isReduceMotionEnabled else {
             viewpoint = goal
             return
         }
-        glide = Glide(from: viewpoint, to: goal, duration: duration) { [weak self] in self?.viewpoint = $0 }
+        glide = Glide(from: viewpoint, to: goal, duration: glideTime) { [weak self] in self?.viewpoint = $0 }
     }
 
     func stopGliding() {
