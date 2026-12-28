@@ -20,7 +20,7 @@ Little Star Blocks: toy bricks for children aged 4 to 7, on iPad.
 
 ## 安裝
 
-還沒有上架 App Store。要先試玩，請從原始碼裝到自己的 iPad。需要 iPadOS 15 以上，橫向使用。
+[在 App Store 免費下載](https://apps.apple.com/app/%E5%B0%8F%E6%98%9F%E6%98%9F%E7%A9%8D%E6%9C%A8/id6852456276)。需要 iPad 和 iPadOS 15 以上，橫向使用。
 
 ## 隱私
 
