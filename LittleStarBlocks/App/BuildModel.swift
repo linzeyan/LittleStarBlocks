@@ -637,7 +637,7 @@ final class BuildModel: ObservableObject {
         app.sound.play(.cheer)
         UIAccessibility.post(notification: .announcement, argument: "存好了，在挑形狀裡")
         guard !UIAccessibility.isReduceMotionEnabled else { return }
-        let side = ShelfView.side(in: stage.viewpoint.size.height, count: app.shelf.count)
+        let side = ShelfView.side(in: stage.viewpoint.size.height)
         let toy = Keepsake(picture: Pictures.figure(kept, side: side), from: CGPoint(x: area.midX, y: area.midY))
         keepsake = toy
         Task { [weak self] in

@@ -1,0 +1,28 @@
+name 企鵝
+show dance
+part body
+slope orange -2 0 0 0
+slope orange 0 0 0 0
+slope blue -1 -4 0 2
+b24 blue -2 -3 1 0
+corner white -2 -1 1 3
+corner white 0 -1 1 0
+b24 blue -2 -3 2 0
+corner white -2 -1 2 3
+corner white 0 -1 2 0
+b24 blue -2 -3 3 0
+slope blue -3 -1 3 3
+b22 white -1 -1 3 0
+slope blue 1 -1 3 1
+b24 blue -2 -3 4 0
+b12 blue -2 -1 4 1
+b12 blue -1 -1 4 0
+beak white -1 0 4 0
+b12 blue 1 -1 4 1
+b24 blue -2 -3 5 0
+eye white -2 -1 5 0
+eye white 0 -1 5 0
+corner blue -2 -3 6 2
+corner blue 0 -3 6 1
+corner blue -2 -1 6 3
+corner blue 0 -1 6 0

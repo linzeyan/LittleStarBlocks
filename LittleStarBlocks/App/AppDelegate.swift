@@ -34,7 +34,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #endif
         Task {
             try? await Task.sleep(nanoseconds: 400_000_000)
-            let side = ShelfView.side(in: window.bounds.height, count: model.shelf.count)
+            let side = ShelfView.side(in: window.bounds.height)
             await Pictures.warmUp(Array(model.shelf.prefix(9)), side: side)
         }
     }

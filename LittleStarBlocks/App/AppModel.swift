@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var saved: Store.Saved
     @Published private(set) var build: BuildModel?
     @Published private(set) var own: [Store.Own]
+    private(set) var cameFrom: Figure.ID?
     let sound: SoundBox
     let figures = Figure.all
     private let store: Store
@@ -57,16 +58,17 @@ final class AppModel: ObservableObject {
     }
 
     func openShelf() {
+        cameFrom = nil
         sound.play(.tick)
         screen = .shelf
     }
 
     func back() {
-        let wasFigure = build?.figure != nil
+        cameFrom = build?.figure?.id
         build?.stop()
         sound.play(.tick)
         build = nil
-        screen = screen == .build && wasFigure ? .shelf : .home
+        screen = screen == .build && cameFrom != nil ? .shelf : .home
     }
 
     func next(after figure: Figure) -> Figure? {

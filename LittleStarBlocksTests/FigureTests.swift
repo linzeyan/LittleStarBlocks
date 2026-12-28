@@ -4,7 +4,7 @@ import XCTest
 
 final class FigureTests: XCTestCase {
     func testEveryFigureCanBeBuiltFromTheGroundUp() {
-        XCTAssertEqual(Figure.all.count, 9, "a file with a mistake in it is left out of the shelf")
+        XCTAssertEqual(Figure.all.count, 12, "a file with a mistake in it is left out of the shelf")
         for figure in Figure.all {
             var board = Board()
             for brick in figure.pieces.map(\.brick).sorted(by: { $0.level < $1.level }) {

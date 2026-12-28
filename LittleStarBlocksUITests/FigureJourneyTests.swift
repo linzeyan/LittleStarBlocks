@@ -9,10 +9,7 @@ final class FigureJourneyTests: JourneyCase {
         player.tap("home-figures")
         XCTAssertTrue(player.element("figure-01-puppy").waitForExistence(timeout: 5))
         snap("2-shelf")
-        let figures = player.app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'figure-'"))
-        XCTAssertEqual(figures.count, 9)
-        XCTAssertTrue(figures.allElementsBoundByIndex.allSatisfy(\.isHittable), "all of them without scrolling")
+        XCTAssertTrue(player.element("figure-07-robot").isHittable, "a third row peeks out: there is more below")
         player.tap("figure-01-puppy")
         XCTAssertTrue(player.element("tray-b12-white").waitForExistence(timeout: 5))
         snap("3-puppy-start")
@@ -34,5 +31,29 @@ final class FigureJourneyTests: JourneyCase {
         player.tap("back")
         XCTAssertEqual(player.element("figure-01-puppy").value as? String, "拼好了")
         snap("8-shelf-one-done")
+    }
+
+    func testTheShelfComesBackToTheToyAChildJustPlayedWith() {
+        let player = Player("-fresh", "YES")
+        player.tap("home-figures")
+        XCTAssertTrue(player.element("figure-01-puppy").waitForExistence(timeout: 5))
+        player.scrollShelf(to: "figure-12-unicorn")
+        snap("shelf-1-end")
+        player.tap("figure-12-unicorn")
+        XCTAssertTrue(player.element("tray-pillar-pink").waitForExistence(timeout: 5))
+        player.dragNextPieceToItsStar()
+        player.dragNextPieceToItsStar()
+        snap("shelf-2-unicorn")
+        player.tap("back")
+        XCTAssertTrue(player.element("figure-12-unicorn").waitForExistence(timeout: 5))
+        snap("shelf-3-back-again")
+        XCTAssertTrue(player.element("figure-12-unicorn").isHittable, "not the top of the shelf, a swipe away from it")
+        XCTAssertLessThan(
+            player.screenHeight - player.element("figure-12-unicorn").frame.maxY, 90,
+            "the last row rests at the bottom of the screen, with no empty sky below its names")
+        player.tap("back")
+        player.tap("home-figures")
+        XCTAssertTrue(player.element("figure-01-puppy").waitForExistence(timeout: 5))
+        XCTAssertTrue(player.element("figure-01-puppy").isHittable, "from the home screen it starts at the top")
     }
 }

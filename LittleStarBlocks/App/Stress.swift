@@ -146,7 +146,7 @@
                 var kept: Figure?
                 log("keep \(size) bricks", [clock { kept = app.keep(bricks) }])
                 guard let kept else { return }
-                let side = ShelfView.side(in: 768, count: app.shelf.count)
+                let side = ShelfView.side(in: 768)
                 log("shelf picture of \(size)", [clock { _ = Pictures.figure(kept, side: side) }])
                 log("open the shape of \(size)", [clock { app.open(kept) }])
                 await pause(0.7)

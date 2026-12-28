@@ -26,6 +26,17 @@ struct Player {
             .press(forDuration: 0.05, thenDragTo: point(place.x, place.y), withVelocity: 900, thenHoldForDuration: 0.05)
     }
 
+    var screenHeight: CGFloat { min(app.frame.width, app.frame.height) }
+
+    func scrollShelf(to id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let toy = element(id)
+        func isWhole() -> Bool { toy.exists && toy.frame.minY >= 0 && toy.frame.maxY <= screenHeight }
+        for _ in 0..<4 where !isWhole() {
+            if toy.exists && toy.frame.minY < 0 { app.swipeDown() } else { app.swipeUp() }
+        }
+        XCTAssertTrue(isWhole(), "\(id) is at most four swipes away", file: file, line: line)
+    }
+
     var pieces: [XCUIElement] {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tray-'"))
             .allElementsBoundByIndex

@@ -135,7 +135,7 @@
                     for kind in BrickKind.allCases { _ = Pictures.brick(kind, color, turn: 0, size: size) }
                 }
             }
-            let side = ShelfView.side(in: 768, count: app.figures.count)
+            let side = ShelfView.side(in: 768)
             for figure in app.figures { time("shelf picture \(figure.id)") { _ = Pictures.figure(figure, side: side) } }
             time("open free mode") { app.openFree() }
             guard let build = app.build else { return }
@@ -224,6 +224,14 @@
                     renderer.pointOfView = stage.camera
                     let image = renderer.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
                     try? image.pngData()?.write(to: folder.appendingPathComponent("sheet-\(figure.id)-\(index).png"))
+                }
+                var half = figure
+                half.id += "-half"
+                half.pieces = Array(
+                    figure.pieces.sorted { $0.brick.level < $1.brick.level }.prefix((figure.pieces.count + 1) / 2))
+                for (name, toy) in [("thumb", figure), ("half", half)] {
+                    try? Pictures.figure(toy, side: ShelfView.side(in: 768)).pngData()?
+                        .write(to: folder.appendingPathComponent("\(name)-\(figure.id).png"))
                 }
                 report.append("\(figure.id) \(figure.pieces.count) bricks, \(figure.levels) levels")
             }

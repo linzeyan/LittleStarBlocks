@@ -1,0 +1,30 @@
+name 獨角獸
+show wave
+part body
+pillar pink -1 -4 0 0
+pillar pink 1 -4 0 0
+pillar pink -1 1 0 0
+pillar pink 1 1 0 0
+b24 white -1 -4 1 1
+b14 white 1 -4 1 1
+b23 white -1 0 1 0
+b23 white -1 -4 2 0
+b23 white -1 -2 2 0
+b23 white -1 0 2 0
+b23 purple -1 -2 3 0
+b23 white -1 0 3 0
+b23 pink -1 -2 4 0
+b13 white -1 0 4 0
+b23 pink -1 1 4 0
+b13 purple -1 -1 5 0
+eye white -2 0 5 0
+b12 purple 0 0 5 1
+eye white 1 0 5 0
+ear white -2 0 6 0
+pillar yellow 0 1 6 0
+ear white 1 0 6 0
+horn yellow 0 1 7 0
+part tail
+pivot tail 0.5 3.6 -4
+b12 purple 0 -5 3 1
+b12 pink 0 -6 4 1

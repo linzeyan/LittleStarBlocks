@@ -119,23 +119,32 @@ struct ShelfView: View {
     private static let gap: CGFloat = 16
     private static let margin: CGFloat = 24
     private static let nameHeight: CGFloat = 46
+    private static let columns = 3
 
-    static func side(in height: CGFloat, count: Int) -> CGFloat {
-        let row = count > 9 ? (height - margin - gap * 2) / 2.5 : (height - margin * 2 - gap * 2) / 3
-        return (row - nameHeight).rounded(.down)
+    static func side(in height: CGFloat) -> CGFloat {
+        ((height - margin - gap * 2) / 2.5 - nameHeight).rounded(.down)
     }
 
     var body: some View {
         let shelf = app.shelf
         GeometryReader { proxy in
-            let side = Self.side(in: proxy.size.height, count: shelf.count)
-            ScrollView(showsIndicators: false) {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 3), spacing: Self.gap
-                ) {
-                    ForEach(shelf) { card($0, side: side) }
+            let side = Self.side(in: proxy.size.height)
+            ScrollViewReader { reader in
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: Self.columns),
+                        spacing: Self.gap
+                    ) {
+                        ForEach(shelf) { card($0, side: side) }
+                    }
+                    .padding(Self.margin)
                 }
-                .padding(Self.margin)
+                .onAppear {
+                    guard let index = shelf.firstIndex(where: { $0.id == app.cameFrom }) else { return }
+                    let isLastRow = index / Self.columns == (shelf.count - 1) / Self.columns
+                    let bottom = 1 - Self.margin / (proxy.size.height - side - Self.nameHeight)
+                    reader.scrollTo(shelf[index].id, anchor: UnitPoint(x: 0.5, y: isLastRow ? bottom : 0.5))
+                }
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: shelf.map(\.id))
