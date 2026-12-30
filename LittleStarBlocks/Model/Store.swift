@@ -74,7 +74,10 @@ struct Store {
 
     private func read<Value: Decodable>(_ file: URL) -> Value? {
         guard let data = try? Data(contentsOf: file) else { return nil }
-        return try? JSONDecoder().decode(Value.self, from: data)
+        if let value = try? JSONDecoder().decode(Value.self, from: data) { return value }
+        let aside = file.appendingPathExtension("damaged-\(Int(Date().timeIntervalSince1970))")
+        try? FileManager.default.moveItem(at: file, to: aside)
+        return nil
     }
 
     private func write(_ value: some Encodable, to file: URL) {

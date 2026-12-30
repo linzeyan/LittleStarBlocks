@@ -13,6 +13,8 @@
         private var steps: [Double] = []
         private var step: ((Int) -> Void)?
         private var count = 0
+        private var most = 0
+        private var kept = 0
         private let finger = NSObject()
         private var id: ObjectIdentifier { ObjectIdentifier(finger) }
 
@@ -27,6 +29,11 @@
                 case "work": await work()
                 case "place": await place()
                 case "tower": await tower()
+                case "shelf": await shelf()
+                case "largest": await largest()
+                case "damaged": damaged()
+                case "leave": await leave()
+                case "long": await long()
                 default: await grow()
                 }
                 Probe.write((lines + ["DONE"]).joined(separator: "\n"), to: "stress.txt")
@@ -169,15 +176,26 @@
             log("clear and undo 300 bricks", times)
         }
 
-        private func tower() async {
-            func turn(_ name: String) async {
-                guard let build = app.build else { return }
-                build.surfaceBegan(id: id, at: CGPoint(x: 200, y: 100))
-                await drive(name, 4) { [id] step in
-                    build.moved(id: id, to: CGPoint(x: 330 + 130 * sin(Double(step) / 30), y: 100))
-                }
-                build.ended(id: id, at: .zero)
+        private func turn(_ name: String) async {
+            guard let build = app.build else { return }
+            let places = [100, 300, 500, 650].flatMap { y in
+                stride(from: 200, to: 740, by: 20).map { CGPoint(x: $0, y: y) }
             }
+            let start = places.first {
+                Aim.brick(under: $0, from: build.stage.viewpoint, in: build.board.bricks).map(build.board.isCovered)
+                    ?? true
+            }
+            guard let start else { return log("nowhere to turn: \(name)", []) }
+            let bricks = build.board.bricks.count
+            build.surfaceBegan(id: id, at: start)
+            await drive(name, 4) { [id] step in
+                build.moved(id: id, to: CGPoint(x: start.x + 130 * sin(Double(step) / 30), y: start.y))
+            }
+            build.ended(id: id, at: .zero)
+            if build.board.bricks.count != bricks { log("picked up a brick: \(name)", []) }
+        }
+
+        private func tower() async {
             app.openFree()
             await pause(0.6)
             guard let build = app.build else { return }
@@ -255,6 +273,233 @@
             await level("back home")
         }
 
+        private func shelf() async {
+            for goal in [10, 50, 100] {
+                var times: [Double] = []
+                while app.own.count < goal {
+                    let bricks = Self.pile(100, seed: UInt64(app.own.count + 11)).centered
+                    times.append(clock { _ = app.keep(bricks) })
+                    if times.count % 10 == 0 { await pause(0.02) }
+                }
+                log("keep a shape of 100, up to \(goal) on the shelf", Array(times.suffix(10)))
+            }
+            await level("100 own shapes kept")
+            await drive("open the shelf with 100 own shapes", 2) { [app] step in if step == 1 { app.openShelf() } }
+            await watch("shelf with 100 own shapes, untouched", 5)
+            await scroll()
+            await scroll()
+            await level("after scrolling past 100 own shapes twice")
+            open(bricks: 300)
+            await pause(1)
+            guard let build = app.build else { return }
+            log(
+                "put a brick on 300, 100 own shapes",
+                (0..<12).map { index in clock { build.putAnywhere(build.item(BrickKind.allCases[index])) } })
+            log("save the game, 100 own shapes", (0..<5).map { _ in clock { app.saveNow() } })
+            log(
+                "read 100 own shapes",
+                (0..<3).map { _ in clock { _ = AppModel(store: Probe.store, sound: SoundBox(isSilent: true)) } })
+            log(
+                "read 100 own shapes, files only",
+                (0..<5).map { _ in clock { _ = (Probe.store.load(), Probe.store.loadOwn()) } })
+            log("load the sounds", (0..<3).map { _ in clock { _ = SoundBox(isSilent: true) } })
+            log("delete one of 100 own shapes", (0..<5).map { _ in clock { app.delete(Figure(app.own[0])) } })
+        }
+
+        private func largest() async {
+            var tall = Board()
+            for level in 0..<Board.maxLevels { tall.add(.b22, .red, x: -1, z: -1, level: level, turn: 0) }
+            var full = 1000
+            while Self.pile(full).levels < Board.maxLevels - 1 { full += 500 }
+            for (name, board) in [("tower of 256", tall), ("pile", Self.pile(full))] {
+                let title = "\(name), \(board.bricks.count) bricks, \(board.levels) levels"
+                var kept: Figure?
+                log("keep \(title)", [clock { kept = app.keep(board.centered) }])
+                guard let kept else { return }
+                log("shelf picture of \(title)", [clock { _ = Pictures.figure(kept, side: ShelfView.side(in: 768)) }])
+                app.update { $0.board = board }
+                app.openFree()
+                await pause(1)
+                await turn("turn \(title)")
+                keep("{\"name\":\"on the screen, \(name)\",\"nodes\":\(app.build?.stage.nodes.count ?? 0)}")
+                app.back()
+                for goal in [10, 30, 50] {
+                    var saves: [Double] = []
+                    var games: [Double] = []
+                    var shapes: [Double] = []
+                    for _ in 0..<(goal == 10 ? 10 : 20) {
+                        saves.append(clock { app.saveNow() })
+                        games.append(clock { app.openFree() })
+                        await pause(0.15)
+                        app.back()
+                        shapes.append(clock { app.open(kept) })
+                        await pause(0.15)
+                        app.back()
+                        await pause(0.05)
+                    }
+                    log("save \(title), up to \(goal) times", saves)
+                    log("open it in free mode, up to \(goal) times, \(title)", games)
+                    log("open its shape, up to \(goal) times, \(title)", shapes)
+                    await level("\(title) opened \(goal) times")
+                }
+            }
+        }
+
+        private func damaged() {
+            let manager = FileManager.default
+            let folder = manager.temporaryDirectory.appendingPathComponent("damaged")
+            let store = Store(url: folder.appendingPathComponent("play.json"))
+            let files = ["play.json", "play.mine.json"].map(folder.appendingPathComponent)
+            let game = Store.Saved(board: Self.pile(100), placed: ["puppy": [1, 2, 3]], finished: ["puppy"])
+            let works = (0..<20).map { Store.Own(bricks: Self.pile(30, seed: UInt64($0 + 1)).centered) }
+            func spoil(_ text: String) -> (Data) -> Data {
+                { data in
+                    guard var all = String(data: data, encoding: .utf8), let place = all.range(of: text) else {
+                        return data
+                    }
+                    all.insert("x", at: place.upperBound)
+                    return Data(all.utf8)
+                }
+            }
+            let ways: [(String, (Data) -> Data, (Data) -> Data)] = [
+                ("nothing wrong", { $0 }, { $0 }),
+                ("cut in half", { $0.prefix($0.count / 2) }, { $0.prefix($0.count / 2) }),
+                ("empty", { _ in Data() }, { _ in Data() }),
+                ("all zeros", { Data(count: $0.count) }, { Data(count: $0.count) }),
+                ("one bad entry", spoil("\"kind\":\""), spoil("\"id\":\"")),
+            ]
+            for (name, first, second) in ways {
+                try? manager.removeItem(at: folder)
+                try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+                store.save(game)
+                store.saveOwn(works)
+                var broken: [Data] = []
+                for (file, change) in zip(files, [first, second]) {
+                    guard let data = try? Data(contentsOf: file) else { return log("no save file", []) }
+                    broken.append(change(data))
+                    try? broken.last?.write(to: file)
+                }
+                let model = AppModel(store: store, sound: SoundBox(isSilent: true))
+                let read = (model.saved.board.bricks.count, model.saved.finished.count, model.own.count)
+                _ = model.keep(Self.pile(12).centered)
+                model.saveNow()
+                let after = AppModel(store: store, sound: SoundBox(isSilent: true))
+                let left = ((try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                    .compactMap { try? Data(contentsOf: $0) }
+                keep(
+                    "{\"name\":\"damaged save: \(name)\",\"bricks_read\":\(read.0),\"finished_read\":\(read.1),"
+                        + "\"works_read\":\(read.2),\"works_after_keeping_one\":\(after.own.count),"
+                        + "\"originals_still_on_disk\":\(broken.filter(left.contains).count)}")
+            }
+        }
+
+        private func leave() async {
+            let isBusy = UserDefaults.standard.bool(forKey: "busy")
+            open(bricks: 600)
+            await pause(0.5)
+            guard let build = app.build else { return }
+            var index = 0
+            while UIApplication.shared.applicationState == .active, index < 2000 {
+                build.putAnywhere(build.item(BrickKind.allCases[index % 8]))
+                Probe.write("\(build.board.bricks.count) \(app.own.count)", to: "leave.txt")
+                index += 1
+                if isBusy { app.saveNow() }
+                if index % 10 == 0 {
+                    build.keep()
+                    Probe.write("\(build.board.bricks.count) \(app.own.count)", to: "leave.txt")
+                }
+                await pause(0.02)
+            }
+            await pause(60)
+        }
+
+        private func long() async {
+            let minutes = max(1, UserDefaults.standard.integer(forKey: "minutes"))
+            var rounds = 0
+            for minute in 1...minutes {
+                most = 0
+                let began = CACurrentMediaTime()
+                let cpu = Self.cpu
+                var actions = 0
+                while CACurrentMediaTime() - began < 60 {
+                    rounds += 1
+                    actions += await playOnce(rounds)
+                }
+                let share = ((Self.cpu - cpu) / (CACurrentMediaTime() - began) * 1000).rounded() / 10
+                keep(
+                    "{\"name\":\"long play, minute \(minute)\",\"mb\":\(Probe.footprint()),\"cpu_percent\":\(share),"
+                        + "\"count\":\(actions),\"rounds\":\(rounds),\"works\":\(app.own.count),"
+                        + "\"kept\":\(kept),\"most_bricks\":\(most)}")
+            }
+        }
+
+        private func playOnce(_ round: Int) async -> Int {
+            var actions = 0
+            app.openFree()
+            await pause(0.4)
+            guard let build = app.build else { return 0 }
+            build.page = round % BrickKind.pages.count
+            build.color = BrickColor.allCases[round % BrickColor.allCases.count]
+            for index in 0..<20 {
+                let item = build.items[(index + round) % build.items.count]
+                build.trayBegan(item, id: id, at: CGPoint(x: 900, y: 300))
+                for step in 0...6 {
+                    let point = CGPoint(
+                        x: 900 - step * 60 - (index * 41 + round * 67) % 230,
+                        y: 330 + (index * 37 + round * 53 + step * 11) % 190)
+                    build.moved(id: id, to: point)
+                    let bricks = build.board.bricks.count
+                    if step == 6 { build.ended(id: id, at: point) }
+                    if build.board.bricks.count > bricks { actions += 1 }
+                    await pause(0.016)
+                }
+            }
+            most = max(most, build.board.bricks.count)
+            let isFull = actions < 10
+            build.surfaceBegan(id: id, at: CGPoint(x: 470, y: 30))
+            for step in 0..<40 {
+                build.moved(id: id, to: CGPoint(x: 470 + 6 * step, y: 30))
+                await pause(0.016)
+            }
+            build.ended(id: id, at: .zero)
+            if build.pinchBegan(at: CGPoint(x: 470, y: 380)) {
+                for step in 0..<40 {
+                    build.pinched(by: 1 + 0.6 * sin(Double(step) / 8), at: CGPoint(x: 470, y: 380))
+                    await pause(0.016)
+                }
+                build.pinchEnded()
+            }
+            for _ in 0..<5 {
+                build.undo()
+                await pause(0.1)
+            }
+            let works = app.own.count
+            build.keep()
+            if app.own.count > works { kept += 1 }
+            await pause(1.1)
+            if app.own.count > 20, let oldest = app.own.first { app.delete(Figure(oldest)) }
+            if isFull || build.board.bricks.count > 150 { build.clear() }
+            await pause(0.5)
+            app.back()
+            app.openShelf()
+            await pause(0.6)
+            let shelf = app.shelf
+            app.open(shelf[round % shelf.count])
+            await pause(0.3)
+            while let slot = app.build?.openSlots.first {
+                app.build?.fill(slot)
+                actions += 1
+                await pause(0.03)
+            }
+            await pause(3)
+            app.build?.startAgain()
+            await pause(0.3)
+            app.back()
+            await pause(0.4)
+            app.back()
+            return actions
+        }
+
         // MARK: Tools
 
         private var window: UIWindow? {
@@ -271,7 +516,7 @@
         private func scroll() async {
             guard let view = find(UIScrollView.self) else { return log("no scroll view", []) }
             let end = view.contentSize.height - view.bounds.height
-            await drive("scroll past 60 own shapes", 8) { step in
+            await drive("scroll past \(app.own.count) own shapes", 8) { step in
                 view.contentOffset.y = min(end, end * CGFloat(step) / 440)
             }
         }

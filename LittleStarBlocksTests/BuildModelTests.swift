@@ -393,6 +393,32 @@ final class BuildModelTests: XCTestCase {
         XCTAssertTrue(model.isFinished)
     }
 
+    func test_regression_fb20261230a_aDamagedSaveIsSetAsideNotOverwritten() throws {
+        let ownURL = url.deletingPathExtension().appendingPathExtension("mine.json")
+        let store = Store(url: url)
+        store.save(Store.Saved(finished: ["puppy"]))
+        store.saveOwn([Store.Own(bricks: Board().centered), Store.Own(bricks: [])])
+        var damaged: [Data] = []
+        for file in [url!, ownURL] {
+            let whole = try Data(contentsOf: file)
+            damaged.append(whole.prefix(whole.count / 2))
+            try damaged.last?.write(to: file)
+        }
+        let app = AppModel(store: store, sound: SoundBox(isSilent: true))
+        _ = app.keep([Brick(id: 1, kind: .b22, color: .red, x: 0, z: 0, level: 0, turn: 0)])
+        app.saveNow()
+        XCTAssertEqual(store.loadOwn().count, 1, "the child can go on keeping builds")
+        let name = url.deletingPathExtension().lastPathComponent
+        let folder = url.deletingLastPathComponent()
+        let left = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix(name) }
+        defer { for file in left { try? FileManager.default.removeItem(at: file) } }
+        let contents = try left.map { try Data(contentsOf: $0) }
+        for (data, what) in zip(damaged, ["the moon and the progress", "the kept builds"]) {
+            XCTAssertTrue(contents.contains(data), "every kept build is gone for good: \(what) was overwritten")
+        }
+    }
+
     func testEveryKindAndColourSurvivesBeingKept() throws {
         var bricks: [Brick] = []
         for (index, kind) in BrickKind.allCases.enumerated() {
