@@ -67,6 +67,8 @@ final class FreeJourneyTests: JourneyCase {
         snap("full-5-figure")
 
         XCUIDevice.shared.press(.home)
+        let left = NSPredicate(format: "state != %lu", XCUIApplication.State.runningForeground.rawValue)
+        wait(for: [expectation(for: left, evaluatedWith: player.app)], timeout: 10)
         player.app.activate()
         XCTAssertTrue(note.waitForNonExistence(timeout: 5), "there is room again, and everything is saved")
         snap("full-6-saved")
