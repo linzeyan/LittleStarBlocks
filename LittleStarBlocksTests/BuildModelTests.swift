@@ -407,7 +407,7 @@ final class BuildModelTests: XCTestCase {
         let app = AppModel(store: store, sound: SoundBox(isSilent: true))
         _ = app.keep([Brick(id: 1, kind: .b22, color: .red, x: 0, z: 0, level: 0, turn: 0)])
         app.saveNow()
-        XCTAssertEqual(store.loadOwn().count, 1, "the child can go on keeping builds")
+        XCTAssertEqual(store.loadOwn().count, 2, "the one still whole is there, and the child can go on keeping builds")
         let name = url.deletingPathExtension().lastPathComponent
         let folder = url.deletingLastPathComponent()
         let left = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)

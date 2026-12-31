@@ -22,12 +22,25 @@
 
         static var store: Store {
             guard isSilent else { return .standard }
-            return Store(url: Store.standard.url.deletingLastPathComponent().appendingPathComponent("probe.json"))
+            let folder = Store.standard.url.deletingLastPathComponent()
+            if UserDefaults.standard.bool(forKey: "full") {
+                return Store(url: folder.appendingPathComponent("full/probe.json"))
+            }
+            return Store(url: folder.appendingPathComponent("probe.json"))
+        }
+
+        private static func fillTheDisk() {
+            let folder = store.url.deletingLastPathComponent()
+            try? FileManager.default.removeItem(at: folder)
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
+            ) { _ in try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         }
 
         private static var stress: Stress?
 
         static func prepare() {
+            if UserDefaults.standard.bool(forKey: "full") { fillTheDisk() }
             if UserDefaults.standard.bool(forKey: "fresh") {
                 store.erase()
             }

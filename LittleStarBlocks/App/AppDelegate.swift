@@ -39,6 +39,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        if model?.isUnsaved == true { model?.saveNow() }
+    }
+
     func sceneWillResignActive(_ scene: UIScene) {
         model?.saveNow()
         model?.sound.stop()

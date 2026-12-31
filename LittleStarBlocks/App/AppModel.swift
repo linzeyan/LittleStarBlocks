@@ -12,11 +12,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var saved: Store.Saved
     @Published private(set) var build: BuildModel?
     @Published private(set) var own: [Store.Own]
+    @Published private(set) var isUnsaved = false
     private(set) var cameFrom: Figure.ID?
     let sound: SoundBox
     let figures = Figure.all
     private let store: Store
     private var saving: Task<Void, Never>?
+    private var isOwnSaved = true
 
     init(store: Store = .standard, sound: SoundBox = SoundBox()) {
         self.sound = sound
@@ -32,7 +34,7 @@ final class AppModel: ObservableObject {
     func keep(_ bricks: [Brick]) -> Figure {
         let new = Store.Own(bricks: bricks)
         own.append(new)
-        store.saveOwn(own)
+        isOwnSaved = store.saveOwn(own)
         let figure = Figure(new)
         update { $0.finished.insert(figure.id) }
         return figure
@@ -40,7 +42,7 @@ final class AppModel: ObservableObject {
 
     func delete(_ figure: Figure) {
         own.removeAll { $0.figureID == figure.id }
-        store.saveOwn(own)
+        isOwnSaved = store.saveOwn(own)
         update {
             $0.finished.remove(figure.id)
             $0.placed[figure.id] = nil
@@ -89,6 +91,8 @@ final class AppModel: ObservableObject {
 
     func saveNow() {
         saving?.cancel()
-        store.save(saved)
+        if !isOwnSaved { isOwnSaved = store.saveOwn(own) }
+        let isSaved = store.save(saved) && isOwnSaved
+        if isUnsaved == isSaved { isUnsaved = !isSaved }
     }
 }

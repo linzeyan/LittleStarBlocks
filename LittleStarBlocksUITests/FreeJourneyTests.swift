@@ -40,4 +40,35 @@ final class FreeJourneyTests: JourneyCase {
         XCTAssertEqual(value(player), "2 塊")
         snap("free-5-next-day")
     }
+
+    func test_regression_fb20261231f_aFullIPadIsNotedForTheGrownUpWhileTheChildPlaysOn() {
+        let player = Player("-full", "YES")
+        let note = player.element("unsaved")
+        player.tap("home-free")
+        XCTAssertTrue(player.element("tray-b24").waitForExistence(timeout: 5))
+        XCTAssertFalse(note.exists)
+        snap("full-1-nothing-wrong")
+        player.drag("tray-b24", to: CGPoint(x: 480, y: 440))
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "nobody is told that the build is not saved")
+        snap("full-2-noted")
+        player.drag("tray-b22", to: CGPoint(x: 480, y: 440))
+        XCTAssertEqual(value(player), "2 塊", "the child plays on")
+        player.tap("keep")
+        snap("full-2b-kept", after: 1.2)
+        player.tap("back")
+        XCTAssertTrue(player.element("home-figures").waitForExistence(timeout: 5))
+        snap("full-3-home")
+        player.tap("home-figures")
+        XCTAssertTrue(player.element("figure-01-puppy").waitForExistence(timeout: 5))
+        snap("full-4-shelf")
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        XCTAssertTrue(
+            player.element("figure-01-puppy").waitForNonExistence(timeout: 5), "a touch goes through the note")
+        snap("full-5-figure")
+
+        XCUIDevice.shared.press(.home)
+        player.app.activate()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "there is room again, and everything is saved")
+        snap("full-6-saved")
+    }
 }

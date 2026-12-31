@@ -16,6 +16,36 @@ struct RootView: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: app.screen)
+        .overlay(alignment: .top) {
+            ZStack {
+                if app.isUnsaved { UnsavedNote().transition(.opacity) }
+            }
+            .animation(.easeOut(duration: 0.22), value: app.isUnsaved)
+        }
+    }
+}
+
+private struct UnsavedNote: View {
+    private let text = "作品存不起來，請看看 iPad 還有沒有空間"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(Color(Palette.brick(.orange)))
+                .offset(y: -1)
+            Text(text).foregroundColor(.ivory)
+        }
+        .font(.round(20))
+        .padding(.leading, 16)
+        .padding(.trailing, 20)
+        .frame(height: 44)
+        .background(Capsule().fill(Color.sky))
+        .padding(.top, 16)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(text))
+        .accessibilityIdentifier("unsaved")
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: text) }
     }
 }
 

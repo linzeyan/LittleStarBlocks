@@ -60,28 +60,55 @@ struct Store {
         return Store(url: folder.appendingPathComponent("play.json"))
     }()
 
-    func load() -> Saved { read(url) ?? Saved() }
+    func load() -> Saved {
+        read(url) { file in
+            func start(_ key: String) -> Data.Index? { file.range(of: Data("\"\(key)\":".utf8))?.upperBound }
+            return Saved(
+                board: Self.part(of: file, from: start("board")) ?? Board(),
+                placed: Self.part(of: file, from: start("placed")) ?? [:],
+                finished: Self.part(of: file, from: start("finished")) ?? [])
+        } ?? Saved()
+    }
 
-    func save(_ saved: Saved) { write(saved, to: url) }
+    @discardableResult func save(_ saved: Saved) -> Bool { write(saved, to: url) }
 
-    func loadOwn() -> [Own] { read(ownURL) ?? [] }
+    func loadOwn() -> [Own] {
+        read(ownURL) { file in
+            file.indices.filter { file[$0] == UInt8(ascii: "{") }.compactMap { Self.part(of: file, from: $0) }
+        } ?? []
+    }
 
-    func saveOwn(_ own: [Own]) { write(own, to: ownURL) }
+    @discardableResult func saveOwn(_ own: [Own]) -> Bool { write(own, to: ownURL) }
 
     func erase() {
         for file in [url, ownURL] { try? FileManager.default.removeItem(at: file) }
     }
 
-    private func read<Value: Decodable>(_ file: URL) -> Value? {
+    private func read<Value: Codable>(_ file: URL, rescue: (Data) -> Value) -> Value? {
         guard let data = try? Data(contentsOf: file) else { return nil }
         if let value = try? JSONDecoder().decode(Value.self, from: data) { return value }
+        let value = rescue(data)
         let aside = file.appendingPathExtension("damaged-\(Int(Date().timeIntervalSince1970))")
-        try? FileManager.default.moveItem(at: file, to: aside)
-        return nil
+        if (try? FileManager.default.copyItem(at: file, to: aside)) != nil { write(value, to: file) }
+        return value
     }
 
-    private func write(_ value: some Encodable, to file: URL) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: file, options: .atomic)
+    private static func part<Value: Decodable>(of file: Data, from start: Data.Index?) -> Value? {
+        guard let start else { return nil }
+        var depth = 0
+        let end = file[start...].firstIndex { byte in
+            switch byte {
+            case UInt8(ascii: "{"), UInt8(ascii: "["): depth += 1
+            case UInt8(ascii: "}"), UInt8(ascii: "]"): depth -= 1
+            default: break
+            }
+            return depth == 0
+        }
+        guard let end else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: file[start...end])
+    }
+
+    @discardableResult private func write(_ value: some Encodable, to file: URL) -> Bool {
+        (try? JSONEncoder().encode(value).write(to: file, options: .atomic)) != nil
     }
 }
